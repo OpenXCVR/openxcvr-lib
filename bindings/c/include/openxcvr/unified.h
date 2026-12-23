@@ -185,6 +185,13 @@ typedef int32_t openxcvr_unified_concept;
 #define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BIT 45
 #define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_CODE 46
 #define OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME 47
+#define OPENXCVR_UNIFIED_CONCEPT_POWER_CLASS 312
+#define OPENXCVR_UNIFIED_CONCEPT_MEDIA_TECHNOLOGY 313
+#define OPENXCVR_UNIFIED_CONCEPT_WAVELENGTH_TOLERANCE_NM 314
+#define OPENXCVR_UNIFIED_CONCEPT_TX_CDR_SUPPORTED 315
+#define OPENXCVR_UNIFIED_CONCEPT_RX_CDR_SUPPORTED 316
+#define OPENXCVR_UNIFIED_CONCEPT_TX_CDR_BYPASS_SUPPORTED 317
+#define OPENXCVR_UNIFIED_CONCEPT_RX_CDR_BYPASS_SUPPORTED 318
 #define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES 300
 #define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_INSTANCE 301
 #define OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_OBSERVABLE_TYPE 302
@@ -415,6 +422,34 @@ typedef struct openxcvr_unified_media_type_value {
     openxcvr_unified_media_type value;
 } openxcvr_unified_media_type_value;
 
+typedef int32_t openxcvr_unified_media_technology;
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_NONE 0
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_VCSEL_850NM 1
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_VCSEL_1310NM 2
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_VCSEL_1550NM 3
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_FP_1310NM 4
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_DFB_1310NM 5
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_DFB_1550NM 6
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_EML_1310NM 7
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_EML_1550NM 8
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_DFB_1490NM 9
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_TUNABLE_C_BAND 10
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_TUNABLE_L_BAND 11
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_UNEQUALIZED 12
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_PASSIVE_EQUALIZED 13
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LIMITING_ACTIVE_NEAR_FAR 14
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LIMITING_ACTIVE_FAR 15
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LIMITING_ACTIVE_NEAR 16
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE 17
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE_NEAR_FAR 18
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE_FAR 19
+#define OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE_NEAR 20
+
+typedef struct openxcvr_unified_media_technology_value {
+    openxcvr_unified_text name;
+    openxcvr_unified_media_technology value;
+} openxcvr_unified_media_technology_value;
+
 typedef int32_t openxcvr_unified_health_verdict;
 #define OPENXCVR_UNIFIED_HEALTH_VERDICT_NONE 0
 #define OPENXCVR_UNIFIED_HEALTH_VERDICT_OK 1
@@ -593,6 +628,20 @@ typedef struct openxcvr_unified_media {
     uint64_t media_lane_count;
     bool has_applications;
     openxcvr_unified_applications_list applications;
+    bool has_power_class;
+    uint64_t power_class;
+    bool has_media_technology;
+    openxcvr_unified_media_technology_value media_technology;
+    bool has_wavelength_tolerance_nm;
+    double wavelength_tolerance_nm;
+    bool has_tx_cdr_supported;
+    bool tx_cdr_supported;
+    bool has_rx_cdr_supported;
+    bool rx_cdr_supported;
+    bool has_tx_cdr_bypass_supported;
+    bool tx_cdr_bypass_supported;
+    bool has_rx_cdr_bypass_supported;
+    bool rx_cdr_bypass_supported;
 } openxcvr_unified_media;
 
 #define OPENXCVR_UNIFIED_MEDIA_VERSION 1

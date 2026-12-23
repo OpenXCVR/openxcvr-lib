@@ -670,13 +670,35 @@
               "minimum": 0,
               "type": "integer"
             },
+            "media_technology": {
+              "$ref": "#/$defs/EnumMediaTechnology"
+            },
             "media_type": {
               "$ref": "#/$defs/EnumMediaType"
+            },
+            "power_class": {
+              "minimum": 0,
+              "type": "integer"
             },
             "reach": {
               "$ref": "#/$defs/RecordReach"
             },
+            "rx_cdr_bypass_supported": {
+              "type": "boolean"
+            },
+            "rx_cdr_supported": {
+              "type": "boolean"
+            },
+            "tx_cdr_bypass_supported": {
+              "type": "boolean"
+            },
+            "tx_cdr_supported": {
+              "type": "boolean"
+            },
             "wavelength_nm": {
+              "type": "number"
+            },
+            "wavelength_tolerance_nm": {
               "type": "number"
             }
           },
@@ -1461,6 +1483,13 @@
             "applications.compliance_bit",
             "applications.compliance_code",
             "applications.compliance_name",
+            "power_class",
+            "media_technology",
+            "wavelength_tolerance_nm",
+            "tx_cdr_supported",
+            "rx_cdr_supported",
+            "tx_cdr_bypass_supported",
+            "rx_cdr_bypass_supported",
             "vdm_observables",
             "vdm_observables.instance",
             "vdm_observables.observable_type",
@@ -1875,6 +1904,44 @@
             "ok",
             "warning",
             "alarm",
+            null
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "unified"
+      ],
+      "type": "object"
+    },
+    "EnumMediaTechnology": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "unified": {
+          "enum": [
+            "vcsel_850nm",
+            "vcsel_1310nm",
+            "vcsel_1550nm",
+            "fp_1310nm",
+            "dfb_1310nm",
+            "dfb_1550nm",
+            "eml_1310nm",
+            "eml_1550nm",
+            "dfb_1490nm",
+            "tunable_c_band",
+            "tunable_l_band",
+            "copper_unequalized",
+            "copper_passive_equalized",
+            "copper_limiting_active_near_far",
+            "copper_limiting_active_far",
+            "copper_limiting_active_near",
+            "copper_linear_active",
+            "copper_linear_active_near_far",
+            "copper_linear_active_far",
+            "copper_linear_active_near",
             null
           ]
         }
@@ -6198,6 +6265,147 @@
             },
             "value": {
               "type": "string"
+            }
+          },
+          "required": [
+            "concept",
+            "standard",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "concept": {
+              "const": "power_class"
+            },
+            "standard": {
+              "$ref": "#/$defs/Standard"
+            },
+            "value": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "concept",
+            "standard",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "concept": {
+              "const": "media_technology"
+            },
+            "standard": {
+              "$ref": "#/$defs/Standard"
+            },
+            "value": {
+              "$ref": "#/$defs/EnumMediaTechnology"
+            }
+          },
+          "required": [
+            "concept",
+            "standard",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "concept": {
+              "const": "wavelength_tolerance_nm"
+            },
+            "standard": {
+              "$ref": "#/$defs/Standard"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "concept",
+            "standard",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "concept": {
+              "const": "tx_cdr_supported"
+            },
+            "standard": {
+              "$ref": "#/$defs/Standard"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "concept",
+            "standard",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "concept": {
+              "const": "rx_cdr_supported"
+            },
+            "standard": {
+              "$ref": "#/$defs/Standard"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "concept",
+            "standard",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "concept": {
+              "const": "tx_cdr_bypass_supported"
+            },
+            "standard": {
+              "$ref": "#/$defs/Standard"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "concept",
+            "standard",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "concept": {
+              "const": "rx_cdr_bypass_supported"
+            },
+            "standard": {
+              "$ref": "#/$defs/Standard"
+            },
+            "value": {
+              "type": "boolean"
             }
           },
           "required": [

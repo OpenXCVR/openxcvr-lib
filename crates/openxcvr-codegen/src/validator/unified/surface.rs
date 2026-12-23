@@ -62,8 +62,16 @@ pub(super) fn build_surface(
                     .iter()
                     .any(|&end| end.as_str() == alias.until && rev < end)
                 {
-                    for entry in entries.iter_mut().filter(|entry| entry.name == alias.entry) {
-                        entry.name.clone_from(&alias.name);
+                    match entries.iter_mut().find(|entry| entry.name == alias.entry) {
+                        Some(entry) => entry.name.clone_from(&alias.name),
+                        None => failures.push(format!(
+                            "{} {}: concept {}: provides.enum_name_before: revision {} has no entry {}",
+                            family.spec,
+                            binding.field,
+                            binding.concept,
+                            rev.as_str(),
+                            alias.entry
+                        )),
                     }
                 }
             }
@@ -80,6 +88,7 @@ pub(super) fn build_surface(
                 lsb: binding.lsb,
                 omit_raw: binding.omit_raw.clone(),
                 omit_storage_byte: binding.omit_storage_byte,
+                count_offset: binding.count_offset,
                 cmis_smf: binding.cmis_smf.clone(),
                 evidence: binding
                     .evidence

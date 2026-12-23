@@ -26,7 +26,8 @@ SFF-8472 byte `5` is the defined 11.0 revision, not an anomaly; the open
 result, not the byte value, decides the row.
 
 The media result covers `connector`, `wavelength_nm`, `max_power_w`, nested
-`reach` (`cable_additional`, `om3`) and `media_type`, with the result's revision
+`reach` (`cable_additional`, `om3`), `media_type`, `power_class`,
+`media_technology`, `wavelength_tolerance_nm` and the four CDR support flags, with the result's revision
 provenance. Fixture parity checks what the captures report, including absent
 members; it does not imply that every member has a supplied example. For
 example, the passive DAC reports `reach.cable_additional: 0`, but no current

@@ -965,8 +965,11 @@ fn connector_area_steps_follow_the_fixture_memory_map() {
             // well as the wavelength medium, so it is staged in the first
             // advertisement round, before the revision byte is re-read. Connector
             // 203 is the next advertisement round and is not widened onto byte
-            // 202. Page 01h byte 132 follows alone (the capture is not selector
-            // 11, so byte 137 is not read); bytes 138-139 are the wavelength.
+            // 202. Page 01h bytes 161-162 hold the CDR bits that gate the bypass
+            // bits beside them. Bytes 200-201 are power class and maximum power,
+            // 212 the technology. Page 01h byte 132 follows alone (the capture is
+            // not selector 11, so byte 137 is not read); bytes 138-141 are the
+            // wavelength and its tolerance.
             // The far-end lane code is not read once byte 85 is not a cable family.
             // Only then do classic descriptor reads start, one host byte at a
             // time. FF at 98 never admits its following payload.
@@ -981,7 +984,15 @@ fn connector_area_steps_follow_the_fixture_memory_map() {
                         byte(85),
                         byte(revision_offset),
                         byte(203),
-                        byte(201),
+                        ReadRequest {
+                            slave_addr,
+                            page: 1,
+                            bank: 0,
+                            offset: 161,
+                            len: 2,
+                        },
+                        payload(200),
+                        byte(212),
                         ReadRequest {
                             slave_addr,
                             page: 1,
@@ -994,7 +1005,7 @@ fn connector_area_steps_follow_the_fixture_memory_map() {
                             page: 1,
                             bank: 0,
                             offset: 138,
-                            len: 2,
+                            len: 4,
                         },
                         byte(86),
                         payload(87),
@@ -1007,6 +1018,13 @@ fn connector_area_steps_follow_the_fixture_memory_map() {
                     // Canonical JSON writes integral quantities without a decimal point.
                     // 0x05 is selector 00, base 5, times 100 m.
                     json!({"connector": null, "max_power_w": 17, "reach": {"smf": 500}, "wavelength_nm": 1311,
+                        // 00h:200 E0h and 212 06h; 01h:140-141 0514h, 161 09h, 162 3Dh.
+                        "power_class": 8,
+                        // 1300 x 0.005 nm, as the decoder's binary product rounds it.
+                        "wavelength_tolerance_nm": 6.499999999999999,
+                        "media_technology": {"name": "nm1310_eml", "unified": "eml_1310nm"},
+                        "tx_cdr_supported": true, "tx_cdr_bypass_supported": false,
+                        "rx_cdr_supported": true, "rx_cdr_bypass_supported": false,
                         "applications": ([
                             (0x50, "gaui_400g_4_l_c2m", 0x1c, "base_400g_dr4", 4),
                             (0x4c, "gaui_100g_1_l_c2m", 0x14, "base_100g_dr", 1),

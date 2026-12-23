@@ -305,6 +305,131 @@ impl MediaType {
     }
 }
 
+/// Advertised transmitter device and copper cable technologies.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MediaTechnology {
+    /// 850 nm VCSEL.
+    Vcsel850nm,
+    /// 1310 nm VCSEL.
+    Vcsel1310nm,
+    /// 1550 nm VCSEL.
+    Vcsel1550nm,
+    /// 1310 nm Fabry-Perot laser.
+    Fp1310nm,
+    /// 1310 nm distributed feedback laser.
+    Dfb1310nm,
+    /// 1550 nm distributed feedback laser.
+    Dfb1550nm,
+    /// 1310 nm externally modulated laser.
+    Eml1310nm,
+    /// 1550 nm externally modulated laser.
+    Eml1550nm,
+    /// 1490 nm distributed feedback laser.
+    Dfb1490nm,
+    /// C-band tunable laser.
+    TunableCBand,
+    /// L-band tunable laser.
+    TunableLBand,
+    /// Copper cable without equalization.
+    CopperUnequalized,
+    /// Copper cable with passive equalization.
+    CopperPassiveEqualized,
+    /// Copper cable with limiting active equalizers at the near and far ends.
+    CopperLimitingActiveNearFar,
+    /// Copper cable with limiting active equalizers at the far end.
+    CopperLimitingActiveFar,
+    /// Copper cable with limiting active equalizers at the near end.
+    CopperLimitingActiveNear,
+    /// Copper cable with linear active equalizers, without naming the end.
+    CopperLinearActive,
+    /// Copper cable with linear active equalizers at the near and far ends.
+    CopperLinearActiveNearFar,
+    /// Copper cable with linear active equalizers at the far end.
+    CopperLinearActiveFar,
+    /// Copper cable with linear active equalizers at the near end.
+    CopperLinearActiveNear,
+}
+
+impl MediaTechnology {
+    /// Every value, in vocabulary order.
+    pub const ALL: &'static [MediaTechnology] = &[
+        Self::Vcsel850nm,
+        Self::Vcsel1310nm,
+        Self::Vcsel1550nm,
+        Self::Fp1310nm,
+        Self::Dfb1310nm,
+        Self::Dfb1550nm,
+        Self::Eml1310nm,
+        Self::Eml1550nm,
+        Self::Dfb1490nm,
+        Self::TunableCBand,
+        Self::TunableLBand,
+        Self::CopperUnequalized,
+        Self::CopperPassiveEqualized,
+        Self::CopperLimitingActiveNearFar,
+        Self::CopperLimitingActiveFar,
+        Self::CopperLimitingActiveNear,
+        Self::CopperLinearActive,
+        Self::CopperLinearActiveNearFar,
+        Self::CopperLinearActiveFar,
+        Self::CopperLinearActiveNear,
+    ];
+
+    /// Value name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Vcsel850nm => "vcsel_850nm",
+            Self::Vcsel1310nm => "vcsel_1310nm",
+            Self::Vcsel1550nm => "vcsel_1550nm",
+            Self::Fp1310nm => "fp_1310nm",
+            Self::Dfb1310nm => "dfb_1310nm",
+            Self::Dfb1550nm => "dfb_1550nm",
+            Self::Eml1310nm => "eml_1310nm",
+            Self::Eml1550nm => "eml_1550nm",
+            Self::Dfb1490nm => "dfb_1490nm",
+            Self::TunableCBand => "tunable_c_band",
+            Self::TunableLBand => "tunable_l_band",
+            Self::CopperUnequalized => "copper_unequalized",
+            Self::CopperPassiveEqualized => "copper_passive_equalized",
+            Self::CopperLimitingActiveNearFar => "copper_limiting_active_near_far",
+            Self::CopperLimitingActiveFar => "copper_limiting_active_far",
+            Self::CopperLimitingActiveNear => "copper_limiting_active_near",
+            Self::CopperLinearActive => "copper_linear_active",
+            Self::CopperLinearActiveNearFar => "copper_linear_active_near_far",
+            Self::CopperLinearActiveFar => "copper_linear_active_far",
+            Self::CopperLinearActiveNear => "copper_linear_active_near",
+        }
+    }
+
+    /// Value named `name`, if this enumeration declares it.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "vcsel_850nm" => Some(Self::Vcsel850nm),
+            "vcsel_1310nm" => Some(Self::Vcsel1310nm),
+            "vcsel_1550nm" => Some(Self::Vcsel1550nm),
+            "fp_1310nm" => Some(Self::Fp1310nm),
+            "dfb_1310nm" => Some(Self::Dfb1310nm),
+            "dfb_1550nm" => Some(Self::Dfb1550nm),
+            "eml_1310nm" => Some(Self::Eml1310nm),
+            "eml_1550nm" => Some(Self::Eml1550nm),
+            "dfb_1490nm" => Some(Self::Dfb1490nm),
+            "tunable_c_band" => Some(Self::TunableCBand),
+            "tunable_l_band" => Some(Self::TunableLBand),
+            "copper_unequalized" => Some(Self::CopperUnequalized),
+            "copper_passive_equalized" => Some(Self::CopperPassiveEqualized),
+            "copper_limiting_active_near_far" => Some(Self::CopperLimitingActiveNearFar),
+            "copper_limiting_active_far" => Some(Self::CopperLimitingActiveFar),
+            "copper_limiting_active_near" => Some(Self::CopperLimitingActiveNear),
+            "copper_linear_active" => Some(Self::CopperLinearActive),
+            "copper_linear_active_near_far" => Some(Self::CopperLinearActiveNearFar),
+            "copper_linear_active_far" => Some(Self::CopperLinearActiveFar),
+            "copper_linear_active_near" => Some(Self::CopperLinearActiveNear),
+            _ => None,
+        }
+    }
+}
+
 /// Verdict computed from a live reading and its thresholds.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

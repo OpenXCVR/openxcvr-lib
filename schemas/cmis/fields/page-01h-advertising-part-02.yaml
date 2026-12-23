@@ -4,7 +4,77 @@ fields:
     offset: 140
     size_bytes: 2
     type: u16be
+    # The same admission as nominal_wavelength, whose range this field bounds.
+    provides:
+      concept: wavelength_tolerance_nm
+      present_when: "lower_memory.memory_model == false && (lower_memory.media_type == 0x01 || lower_memory.media_type == 0x02)"
+      lsb_units: "0.005 nm"
+      omit_raw: [0]
     access: ro
+    changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.4; §1.7.4.4"
+          table: "Table 37"
+          row: "140-141 Wavelength Tolerance"
+          pdf_page: [64, 67]
+          basis: "§1.7.4 states that all Page 01h fields are read-only and static. No read-triggered action is assigned."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 4.0 (CMIS4p0_Third_Party_Spec)"
+          section: "§8.4; §8.4.4"
+          table: "Table 8-25"
+          row: "140-141 Wavelength Tolerance"
+          pdf_page: [100, 102]
+          basis: "§8.4 states that all Page 01h fields are read-only and static. No read-triggered action is assigned."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0 (CMIS5p0_Third_Party_Spec)"
+          section: "§8.4; §8.4.3"
+          table: "Table 8-39"
+          row: "140-141 WavelengthTolerance"
+          pdf_page: [128, 130]
+          basis: "§8.4 states that all Page 01h fields are read-only and static, and the cited row is plain RO Cnd., with no read-triggered action."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.1 (CMIS5p1_Third_Party_Spec)"
+          section: "§8.4; §8.4.3"
+          table: "Table 8-39"
+          row: "140-141 WavelengthTolerance"
+          pdf_page: [144, 146]
+          basis: "§8.4 states that all Page 01h fields are read-only and static, and the cited row is plain RO Cnd., with no read-triggered action."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.3"
+          table: "Table 8-40"
+          row: "140-141 WavelengthTolerance"
+          pdf_page: [147, 149]
+          basis: "§8.4 states that all Page 01h fields are read-only and static, and the cited row is plain RO Cnd., with no read-triggered action."
+      - rev: "5.3"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.3"
+          section: "§8.4; §8.4.3"
+          table: "Table 8-45"
+          row: "140-141 WavelengthTolerance"
+          pdf_page: [168, 170]
+          basis: "§8.4 states that all Page 01h fields are read-only and static, and the cited row is plain RO Cnd., with no read-triggered action."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4; §8.4.3"
+          table: "Table 8-46"
+          row: "140-141 WavelengthTolerance"
+          pdf_page: [195, 197]
+          basis: "§8.4 states that all Page 01h fields are read-only and static, and the cited row is plain RO Cnd., with no read-triggered action."
     field_type: OperationalParameter
     tags: [OperationalParameter, Characteristic]
     scope: { module: true }

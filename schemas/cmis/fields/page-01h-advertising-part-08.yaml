@@ -67,8 +67,55 @@ fields:
     bit_offset: 1
     bit_width: 1
     type: bool
+    # The bit is defined only for a module that has this CDR.
+    provides: { concept: tx_cdr_bypass_supported, present_when: "lower_memory.memory_model == false && tx_cdr_supported == true" }
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.4; §1.7.4.10"
+          table: "Table 46"
+          row: "161 bit 1 Tx CDR Bypass control implemented"
+          pdf_page: [64, 73]
+          basis: "§1.7.4 states that all Page 01h fields are read-only and static; Table 46 assigns no read-triggered action to this bit."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 4.0 (CMIS4p0_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-34"
+          row: "161 bit 1 Tx CDR Bypass control implemented"
+          pdf_page: [100, 107]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-34 assigns no read-triggered action to this bit."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0 (CMIS5p0_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-47"
+          row: "161 bit 1 TxCDRBypassControlSupported"
+          pdf_page: [128, 135]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-47 assigns no read-triggered action to this bit."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.1 (CMIS5p1_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-47"
+          row: "161 bit 1 TxCDRBypassControlSupported"
+          pdf_page: [144, 151]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-47 assigns no read-triggered action to this bit."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-48"
+          row: "161 bit 1 TxCDRBypassControlSupported"
+          pdf_page: [147, 154]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-48 assigns no read-triggered action to this bit."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -78,6 +125,15 @@ fields:
           row: "161 TxCDRBypassControlSupported"
           pdf_page: [168, 177]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-53 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-54"
+          row: "161 bit 1 TxCDRBypassControlSupported"
+          pdf_page: [195, 203]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-54 assigns no read-triggered action to this bit."
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -98,8 +154,54 @@ fields:
     bit_offset: 0
     bit_width: 1
     type: bool
+    provides: { concept: tx_cdr_supported, present_when: "lower_memory.memory_model == false" }
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.4; §1.7.4.10"
+          table: "Table 46"
+          row: "161 bit 0 Tx CDR implemented"
+          pdf_page: [64, 73]
+          basis: "§1.7.4 states that all Page 01h fields are read-only and static; Table 46 assigns no read-triggered action to this bit."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 4.0 (CMIS4p0_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-34"
+          row: "161 bit 0 Tx CDR implemented"
+          pdf_page: [100, 107]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-34 assigns no read-triggered action to this bit."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0 (CMIS5p0_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-47"
+          row: "161 bit 0 TxCDRSupported"
+          pdf_page: [128, 135]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-47 assigns no read-triggered action to this bit."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.1 (CMIS5p1_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-47"
+          row: "161 bit 0 TxCDRSupported"
+          pdf_page: [144, 151]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-47 assigns no read-triggered action to this bit."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-48"
+          row: "161 bit 0 TxCDRSupported"
+          pdf_page: [147, 154]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-48 assigns no read-triggered action to this bit."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -109,6 +211,15 @@ fields:
           row: "161 TxCDRSupported"
           pdf_page: [168, 177]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-53 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-54"
+          row: "161 bit 0 TxCDRSupported"
+          pdf_page: [195, 203]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-54 assigns no read-triggered action to this bit."
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -286,8 +397,55 @@ fields:
     bit_offset: 1
     bit_width: 1
     type: bool
+    # The bit is defined only for a module that has this CDR.
+    provides: { concept: rx_cdr_bypass_supported, present_when: "lower_memory.memory_model == false && rx_cdr_supported == true" }
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.4; §1.7.4.10"
+          table: "Table 46"
+          row: "162 bit 1 Rx CDR Bypass control implemented"
+          pdf_page: [64, 73]
+          basis: "§1.7.4 states that all Page 01h fields are read-only and static; Table 46 assigns no read-triggered action to this bit."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 4.0 (CMIS4p0_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-34"
+          row: "162 bit 1 Rx CDR Bypass control implemented"
+          pdf_page: [100, 108]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-34 assigns no read-triggered action to this bit."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0 (CMIS5p0_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-47"
+          row: "162 bit 1 RxCDRBypassControlSupported"
+          pdf_page: [128, 135]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-47 assigns no read-triggered action to this bit."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.1 (CMIS5p1_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-47"
+          row: "162 bit 1 RxCDRBypassControlSupported"
+          pdf_page: [144, 151]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-47 assigns no read-triggered action to this bit."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-48"
+          row: "162 bit 1 RxCDRBypassControlSupported"
+          pdf_page: [147, 154]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-48 assigns no read-triggered action to this bit."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -297,6 +455,15 @@ fields:
           row: "162 RxCDRBypassControlSupported"
           pdf_page: [168, 177]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-53 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-54"
+          row: "162 bit 1 RxCDRBypassControlSupported"
+          pdf_page: [195, 203]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-54 assigns no read-triggered action to this bit."
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }
@@ -317,8 +484,54 @@ fields:
     bit_offset: 0
     bit_width: 1
     type: bool
+    provides: { concept: rx_cdr_supported, present_when: "lower_memory.memory_model == false" }
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.4; §1.7.4.10"
+          table: "Table 46"
+          row: "162 bit 0 Rx CDR implemented"
+          pdf_page: [64, 73]
+          basis: "§1.7.4 states that all Page 01h fields are read-only and static; Table 46 assigns no read-triggered action to this bit."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 4.0 (CMIS4p0_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-34"
+          row: "162 bit 0 Rx CDR implemented"
+          pdf_page: [100, 108]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-34 assigns no read-triggered action to this bit."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.0 (CMIS5p0_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-47"
+          row: "162 bit 0 RxCDRSupported"
+          pdf_page: [128, 135]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-47 assigns no read-triggered action to this bit."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 5.1 (CMIS5p1_Third_Party_Spec)"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-47"
+          row: "162 bit 0 RxCDRSupported"
+          pdf_page: [144, 151]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-47 assigns no read-triggered action to this bit."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-48"
+          row: "162 bit 0 RxCDRSupported"
+          pdf_page: [147, 154]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-48 assigns no read-triggered action to this bit."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -328,6 +541,15 @@ fields:
           row: "162 RxCDRSupported"
           pdf_page: [168, 177]
           basis: "§8.4 states all Page 01h fields are read-only and static; Table 8-53 defines this field as plain RO with no read-triggered action. Qualification is CMIS 5.3 only."
+      - rev: "5.4"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.4"
+          section: "§8.4; §8.4.10"
+          table: "Table 8-54"
+          row: "162 bit 0 RxCDRSupported"
+          pdf_page: [195, 203]
+          basis: "§8.4 states that all Page 01h fields are read-only and static; Table 8-54 assigns no read-triggered action to this bit."
     field_type: CapabilityFlag
     tags: [CapabilityFlag]
     scope: { module: true }

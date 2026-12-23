@@ -63,6 +63,18 @@ the public Git history are recorded in the initial public snapshot
 
 ### Added
 
+- `media()` reports four more details that an operator reads from
+  `ethtool -m`: `power_class` (1 to 8), `media_technology` (for example
+  `eml_1310nm`, `tunable_c_band` or `copper_unequalized`),
+  `wavelength_tolerance_nm`, and whether the module has a Tx and an Rx CDR and
+  lets the host bypass each one (`tx_cdr_supported`, `rx_cdr_supported`,
+  `tx_cdr_bypass_supported`, `rx_cdr_bypass_supported`). All are read for CMIS
+  3.0 to 5.4. A bypass value is given only for a CDR that the module has.
+  SFF-8636 2.11 and 2.12 report technology, tolerance and CDR presence; its
+  power class and CDR on/off control are not reported. SFF-8472 has none of
+  these. In C, `openxcvr_unified_media` grows at its end, with new concept codes
+  312 to 318; no existing member, code or value changes.
+- The schema key `count_offset` maps a zero-based code to the count it denotes.
 - `open_mst`, `open_mst_transport` and `read_mst_switch`, over the new
   `openxcvr_transports::mst_vsc`, reach modules on NVIDIA Spectrum switches
   through the switch ASIC's own register mailbox on `/dev/mst/*_pciconf*`.

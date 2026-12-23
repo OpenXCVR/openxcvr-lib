@@ -1262,3 +1262,26 @@ fn checked_c_is_rejected_on_a_non_cmis_page() {
     );
     assert!(!out.exists());
 }
+
+/// `count_offset` is one provides key. A misspelling is an unknown field.
+#[test]
+fn accepts_count_offset_and_rejects_a_misspelling() {
+    let good = format!(
+        "{PAGE_HEADER}fields:\n  - name: f\n    offset: 0\n    size_bytes: 1\n    type: u8\n    provides:\n      concept: power_class\n      count_offset: 1\n"
+    );
+    let dir = tempfile::tempdir().expect("tempdir");
+    let page = dir.path().join("page.yaml");
+    std::fs::write(&page, &good).expect("write control page");
+    let schema = load_page_schema(&page)
+        .unwrap_or_else(|e| panic!("control must load: count_offset is a provides key: {e:#}"));
+    match schema.fields[0].provides.as_ref() {
+        Some(openxcvr_codegen::ir::pages::Provides::Mapping(mapping)) => {
+            assert_eq!(mapping.count_offset, Some(1));
+        }
+        other => panic!("expected a provides mapping, got {other:?}"),
+    }
+    std::fs::write(&page, good.replace("count_offset:", "count_offse:")).expect("write page");
+    let err = load_page_schema(&page).expect_err("misspelled key must be rejected");
+    let msg = format!("{err:#}");
+    assert!(msg.contains("unknown field `count_offse`"), "{msg}");
+}

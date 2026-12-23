@@ -251,27 +251,41 @@ fields:
     offset: 212
     size_bytes: 1
     type: u8
+    provides:
+      concept: media_technology
+      enum_name_before:
+        entry: copper_linear_active_equalizers_deprecated
+        until: "5.3"
+        name: copper_linear_active_equalizers
     access: ro
     changed_in:
       - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.3; §1.7.3.14"
+          table: "Table 27; Table 36"
+          row: "212"
+          pdf_page: [58, 64]
+          basis: "The edition's page 00h overview describes the page as static read-only. No read-triggered action is assigned."
         enum_inline:
-          - { value: 0x00, name: nm850_vcsel, description: "850 nm VCSEL" }
-          - { value: 0x01, name: nm1310_vcsel, description: "1310 nm VCSEL" }
-          - { value: 0x02, name: nm1550_vcsel, description: "1550 nm VCSEL" }
-          - { value: 0x03, name: nm1310_fp_laser, description: "1310 nm FP" }
-          - { value: 0x04, name: nm1310_dfb_laser, description: "1310 nm DFB laser" }
-          - { value: 0x05, name: nm1550_dfb_laser, description: "1550 nm DFB laser" }
-          - { value: 0x06, name: nm1310_eml, description: "1310 nm EML" }
-          - { value: 0x07, name: nm1550_eml, description: "1550 nm EML" }
-          - { value: 0x08, name: others, description: "Others" }
-          - { value: 0x09, name: nm1490_dfb_laser, description: "1490 nm DFB laser" }
-          - { value: 0x0a, name: passive_copper_unequalized, description: "Copper cable unequalized" }
-          - { value: 0x0b, name: passive_copper_equalized, description: "Copper cable passive equalized" }
-          - { value: 0x0c, name: copper_near_far_limiting_active_equalizers, description: "Copper cable with near and far end limiting active equalizers" }
-          - { value: 0x0d, name: copper_far_limiting_active_equalizers, description: "Copper cable with far end limiting active equalizers" }
-          - { value: 0x0e, name: copper_near_limiting_active_equalizers, description: "Copper cable with near end limiting active equalizers" }
-          - { value: 0x0f, name: copper_linear_active_equalizers_deprecated, description: "Copper cable with linear active equalizers" }
-          - { value: 0x10..0xff, name: reserved_10_ff, description: "Reserved" }
+          - { value: 0x00, name: nm850_vcsel, unified: vcsel_850nm, description: "850 nm VCSEL" }
+          - { value: 0x01, name: nm1310_vcsel, unified: vcsel_1310nm, description: "1310 nm VCSEL" }
+          - { value: 0x02, name: nm1550_vcsel, unified: vcsel_1550nm, description: "1550 nm VCSEL" }
+          - { value: 0x03, name: nm1310_fp_laser, unified: fp_1310nm, description: "1310 nm FP" }
+          - { value: 0x04, name: nm1310_dfb_laser, unified: dfb_1310nm, description: "1310 nm DFB laser" }
+          - { value: 0x05, name: nm1550_dfb_laser, unified: dfb_1550nm, description: "1550 nm DFB laser" }
+          - { value: 0x06, name: nm1310_eml, unified: eml_1310nm, description: "1310 nm EML" }
+          - { value: 0x07, name: nm1550_eml, unified: eml_1550nm, description: "1550 nm EML" }
+          - { value: 0x08, name: others, unified: none, description: "Others" }
+          - { value: 0x09, name: nm1490_dfb_laser, unified: dfb_1490nm, description: "1490 nm DFB laser" }
+          - { value: 0x0a, name: passive_copper_unequalized, unified: copper_unequalized, description: "Copper cable unequalized" }
+          - { value: 0x0b, name: passive_copper_equalized, unified: copper_passive_equalized, description: "Copper cable passive equalized" }
+          - { value: 0x0c, name: copper_near_far_limiting_active_equalizers, unified: copper_limiting_active_near_far, description: "Copper cable with near and far end limiting active equalizers" }
+          - { value: 0x0d, name: copper_far_limiting_active_equalizers, unified: copper_limiting_active_far, description: "Copper cable with far end limiting active equalizers" }
+          - { value: 0x0e, name: copper_near_limiting_active_equalizers, unified: copper_limiting_active_near, description: "Copper cable with near end limiting active equalizers" }
+          - { value: 0x0f, name: copper_linear_active_equalizers_deprecated, unified: copper_linear_active, description: "Copper cable with linear active equalizers" }
+          - { value: 0x10..0xff, name: reserved_10_ff, unified: none, description: "Reserved" }
         provenance:
           section: "§ 1.7.3.14"
           table: "Table 36"
@@ -287,23 +301,23 @@ fields:
           pdf_page: [94, 99]
           basis: "§8.3 specifies static read-only page-00h information; §8.3.15 describes the read-only static checksum data through byte 221. No read-triggered action is assigned."
         enum_inline:
-          - { value: 0x00, name: nm850_vcsel, description: "850 nm VCSEL" }
-          - { value: 0x01, name: nm1310_vcsel, description: "1310 nm VCSEL" }
-          - { value: 0x02, name: nm1550_vcsel, description: "1550 nm VCSEL" }
-          - { value: 0x03, name: nm1310_fp_laser, description: "1310 nm FP" }
-          - { value: 0x04, name: nm1310_dfb_laser, description: "1310 nm DFB laser" }
-          - { value: 0x05, name: nm1550_dfb_laser, description: "1550 nm DFB laser" }
-          - { value: 0x06, name: nm1310_eml, description: "1310 nm EML" }
-          - { value: 0x07, name: nm1550_eml, description: "1550 nm EML" }
-          - { value: 0x08, name: others, description: "Others" }
-          - { value: 0x09, name: nm1490_dfb_laser, description: "1490 nm DFB laser" }
-          - { value: 0x0a, name: passive_copper_unequalized, description: "Copper cable unequalized" }
-          - { value: 0x0b, name: passive_copper_equalized, description: "Copper cable passive equalized" }
-          - { value: 0x0c, name: copper_near_far_limiting_active_equalizers, description: "Copper cable with near and far end limiting active equalizers" }
-          - { value: 0x0d, name: copper_far_limiting_active_equalizers, description: "Copper cable with far end limiting active equalizers" }
-          - { value: 0x0e, name: copper_near_limiting_active_equalizers, description: "Copper cable with near end limiting active equalizers" }
-          - { value: 0x0f, name: copper_linear_active_equalizers_deprecated, description: "Copper cable with linear active equalizers" }
-          - { value: 0x10..0xff, name: reserved_10_ff, description: "Reserved" }
+          - { value: 0x00, name: nm850_vcsel, unified: vcsel_850nm, description: "850 nm VCSEL" }
+          - { value: 0x01, name: nm1310_vcsel, unified: vcsel_1310nm, description: "1310 nm VCSEL" }
+          - { value: 0x02, name: nm1550_vcsel, unified: vcsel_1550nm, description: "1550 nm VCSEL" }
+          - { value: 0x03, name: nm1310_fp_laser, unified: fp_1310nm, description: "1310 nm FP" }
+          - { value: 0x04, name: nm1310_dfb_laser, unified: dfb_1310nm, description: "1310 nm DFB laser" }
+          - { value: 0x05, name: nm1550_dfb_laser, unified: dfb_1550nm, description: "1550 nm DFB laser" }
+          - { value: 0x06, name: nm1310_eml, unified: eml_1310nm, description: "1310 nm EML" }
+          - { value: 0x07, name: nm1550_eml, unified: eml_1550nm, description: "1550 nm EML" }
+          - { value: 0x08, name: others, unified: none, description: "Others" }
+          - { value: 0x09, name: nm1490_dfb_laser, unified: dfb_1490nm, description: "1490 nm DFB laser" }
+          - { value: 0x0a, name: passive_copper_unequalized, unified: copper_unequalized, description: "Copper cable unequalized" }
+          - { value: 0x0b, name: passive_copper_equalized, unified: copper_passive_equalized, description: "Copper cable passive equalized" }
+          - { value: 0x0c, name: copper_near_far_limiting_active_equalizers, unified: copper_limiting_active_near_far, description: "Copper cable with near and far end limiting active equalizers" }
+          - { value: 0x0d, name: copper_far_limiting_active_equalizers, unified: copper_limiting_active_far, description: "Copper cable with far end limiting active equalizers" }
+          - { value: 0x0e, name: copper_near_limiting_active_equalizers, unified: copper_limiting_active_near, description: "Copper cable with near end limiting active equalizers" }
+          - { value: 0x0f, name: copper_linear_active_equalizers_deprecated, unified: copper_linear_active, description: "Copper cable with linear active equalizers" }
+          - { value: 0x10..0xff, name: reserved_10_ff, unified: none, description: "Reserved" }
         provenance:
           section: "§ 8.3.14"
           table: "Table 8-24"
@@ -316,25 +330,25 @@ fields:
           section: "§8.3.9"
           basis: "Static RO media device or cable technology declaration."
         enum_inline:
-          - { value: 0x00, name: nm850_vcsel, description: "850 nm VCSEL" }
-          - { value: 0x01, name: nm1310_vcsel, description: "1310 nm VCSEL" }
-          - { value: 0x02, name: nm1550_vcsel, description: "1550 nm VCSEL" }
-          - { value: 0x03, name: nm1310_fp_laser, description: "1310 nm FP" }
-          - { value: 0x04, name: nm1310_dfb_laser, description: "1310 nm DFB laser" }
-          - { value: 0x05, name: nm1550_dfb_laser, description: "1550 nm DFB laser" }
-          - { value: 0x06, name: nm1310_eml, description: "1310 nm EML" }
-          - { value: 0x07, name: nm1550_eml, description: "1550 nm EML" }
-          - { value: 0x08, name: others, description: "Others" }
-          - { value: 0x09, name: nm1490_dfb_laser, description: "1490 nm DFB laser" }
-          - { value: 0x0a, name: passive_copper_unequalized, description: "Copper cable unequalized" }
-          - { value: 0x0b, name: passive_copper_equalized, description: "Copper cable passive equalized" }
-          - { value: 0x0c, name: copper_near_far_limiting_active_equalizers, description: "Copper cable with near and far end limiting active equalizers" }
-          - { value: 0x0d, name: copper_far_limiting_active_equalizers, description: "Copper cable with far end limiting active equalizers" }
-          - { value: 0x0e, name: copper_near_limiting_active_equalizers, description: "Copper cable with near end limiting active equalizers" }
-          - { value: 0x0f, name: copper_linear_active_equalizers_deprecated, description: "Copper cable with linear active equalizers" }
-          - { value: 0x10, name: c_band_tunable_laser, description: "C-band tunable laser" }
-          - { value: 0x11, name: l_band_tunable_laser, description: "L-band tunable laser" }
-          - { value: 0x12..0xff, name: reserved_12_ff, description: "Reserved" }
+          - { value: 0x00, name: nm850_vcsel, unified: vcsel_850nm, description: "850 nm VCSEL" }
+          - { value: 0x01, name: nm1310_vcsel, unified: vcsel_1310nm, description: "1310 nm VCSEL" }
+          - { value: 0x02, name: nm1550_vcsel, unified: vcsel_1550nm, description: "1550 nm VCSEL" }
+          - { value: 0x03, name: nm1310_fp_laser, unified: fp_1310nm, description: "1310 nm FP" }
+          - { value: 0x04, name: nm1310_dfb_laser, unified: dfb_1310nm, description: "1310 nm DFB laser" }
+          - { value: 0x05, name: nm1550_dfb_laser, unified: dfb_1550nm, description: "1550 nm DFB laser" }
+          - { value: 0x06, name: nm1310_eml, unified: eml_1310nm, description: "1310 nm EML" }
+          - { value: 0x07, name: nm1550_eml, unified: eml_1550nm, description: "1550 nm EML" }
+          - { value: 0x08, name: others, unified: none, description: "Others" }
+          - { value: 0x09, name: nm1490_dfb_laser, unified: dfb_1490nm, description: "1490 nm DFB laser" }
+          - { value: 0x0a, name: passive_copper_unequalized, unified: copper_unequalized, description: "Copper cable unequalized" }
+          - { value: 0x0b, name: passive_copper_equalized, unified: copper_passive_equalized, description: "Copper cable passive equalized" }
+          - { value: 0x0c, name: copper_near_far_limiting_active_equalizers, unified: copper_limiting_active_near_far, description: "Copper cable with near and far end limiting active equalizers" }
+          - { value: 0x0d, name: copper_far_limiting_active_equalizers, unified: copper_limiting_active_far, description: "Copper cable with far end limiting active equalizers" }
+          - { value: 0x0e, name: copper_near_limiting_active_equalizers, unified: copper_limiting_active_near, description: "Copper cable with near end limiting active equalizers" }
+          - { value: 0x0f, name: copper_linear_active_equalizers_deprecated, unified: copper_linear_active, description: "Copper cable with linear active equalizers" }
+          - { value: 0x10, name: c_band_tunable_laser, unified: tunable_c_band, description: "C-band tunable laser" }
+          - { value: 0x11, name: l_band_tunable_laser, unified: tunable_l_band, description: "L-band tunable laser" }
+          - { value: 0x12..0xff, name: reserved_12_ff, unified: none, description: "Reserved" }
         provenance:
           section: "§ 8.3.9"
           table: "Table 8-35"
@@ -342,28 +356,28 @@ fields:
           quote: "Table 8-35 Media Interface Technology encodings. 10h C-band tunable laser; 11h L-band tunable laser; 12h-FFh Reserved."
       - rev: "5.3"
         enum_inline:
-          - { value: 0x00, name: nm850_vcsel, description: "850 nm VCSEL" }
-          - { value: 0x01, name: nm1310_vcsel, description: "1310 nm VCSEL" }
-          - { value: 0x02, name: nm1550_vcsel, description: "1550 nm VCSEL" }
-          - { value: 0x03, name: nm1310_fp_laser, description: "1310 nm FP laser" }
-          - { value: 0x04, name: nm1310_dfb_laser, description: "1310 nm DFB laser" }
-          - { value: 0x05, name: nm1550_dfb_laser, description: "1550 nm DFB laser" }
-          - { value: 0x06, name: nm1310_eml, description: "1310 nm EML" }
-          - { value: 0x07, name: nm1550_eml, description: "1550 nm EML" }
-          - { value: 0x08, name: others, description: "Others" }
-          - { value: 0x09, name: nm1490_dfb_laser, description: "1490 nm DFB laser" }
-          - { value: 0x0a, name: passive_copper_unequalized, description: "Copper cable, passive, unequalized" }
-          - { value: 0x0b, name: passive_copper_equalized, description: "Copper cable, passive, equalized" }
-          - { value: 0x0c, name: copper_near_far_limiting_active_equalizers, description: "Copper cable with near and far end limiting active equalizers" }
-          - { value: 0x0d, name: copper_far_limiting_active_equalizers, description: "Copper cable with far end limiting active equalizers" }
-          - { value: 0x0e, name: copper_near_limiting_active_equalizers, description: "Copper cable with near end limiting active equalizers" }
-          - { value: 0x0f, name: copper_linear_active_equalizers_deprecated, description: "Copper cable with linear active equalizers (deprecated, do not use for new designs)" }
-          - { value: 0x10, name: c_band_tunable_laser, description: "C-band tunable laser" }
-          - { value: 0x11, name: l_band_tunable_laser, description: "L-band tunable laser" }
-          - { value: 0x12, name: copper_near_far_linear_active_equalizers, description: "Copper cable with near end and far end linear active equalizers" }
-          - { value: 0x13, name: copper_far_linear_active_equalizers, description: "Copper cable with far end linear active equalizers" }
-          - { value: 0x14, name: copper_near_linear_active_equalizers, description: "Copper cable with near end linear active equalizers" }
-          - { value: 0x15..0xff, name: reserved_15_ff, description: "Reserved" }
+          - { value: 0x00, name: nm850_vcsel, unified: vcsel_850nm, description: "850 nm VCSEL" }
+          - { value: 0x01, name: nm1310_vcsel, unified: vcsel_1310nm, description: "1310 nm VCSEL" }
+          - { value: 0x02, name: nm1550_vcsel, unified: vcsel_1550nm, description: "1550 nm VCSEL" }
+          - { value: 0x03, name: nm1310_fp_laser, unified: fp_1310nm, description: "1310 nm FP laser" }
+          - { value: 0x04, name: nm1310_dfb_laser, unified: dfb_1310nm, description: "1310 nm DFB laser" }
+          - { value: 0x05, name: nm1550_dfb_laser, unified: dfb_1550nm, description: "1550 nm DFB laser" }
+          - { value: 0x06, name: nm1310_eml, unified: eml_1310nm, description: "1310 nm EML" }
+          - { value: 0x07, name: nm1550_eml, unified: eml_1550nm, description: "1550 nm EML" }
+          - { value: 0x08, name: others, unified: none, description: "Others" }
+          - { value: 0x09, name: nm1490_dfb_laser, unified: dfb_1490nm, description: "1490 nm DFB laser" }
+          - { value: 0x0a, name: passive_copper_unequalized, unified: copper_unequalized, description: "Copper cable, passive, unequalized" }
+          - { value: 0x0b, name: passive_copper_equalized, unified: copper_passive_equalized, description: "Copper cable, passive, equalized" }
+          - { value: 0x0c, name: copper_near_far_limiting_active_equalizers, unified: copper_limiting_active_near_far, description: "Copper cable with near and far end limiting active equalizers" }
+          - { value: 0x0d, name: copper_far_limiting_active_equalizers, unified: copper_limiting_active_far, description: "Copper cable with far end limiting active equalizers" }
+          - { value: 0x0e, name: copper_near_limiting_active_equalizers, unified: copper_limiting_active_near, description: "Copper cable with near end limiting active equalizers" }
+          - { value: 0x0f, name: copper_linear_active_equalizers_deprecated, unified: copper_linear_active, description: "Copper cable with linear active equalizers (deprecated, do not use for new designs)" }
+          - { value: 0x10, name: c_band_tunable_laser, unified: tunable_c_band, description: "C-band tunable laser" }
+          - { value: 0x11, name: l_band_tunable_laser, unified: tunable_l_band, description: "L-band tunable laser" }
+          - { value: 0x12, name: copper_near_far_linear_active_equalizers, unified: copper_linear_active_near_far, description: "Copper cable with near end and far end linear active equalizers" }
+          - { value: 0x13, name: copper_far_linear_active_equalizers, unified: copper_linear_active_far, description: "Copper cable with far end linear active equalizers" }
+          - { value: 0x14, name: copper_near_linear_active_equalizers, unified: copper_linear_active_near, description: "Copper cable with near end linear active equalizers" }
+          - { value: 0x15..0xff, name: reserved_15_ff, unified: none, description: "Reserved" }
         provenance:
           section: "§ 8.3.9"
           table: "Table 8-40"
@@ -379,28 +393,28 @@ fields:
       is_ever_writable: true
       is_dynamic: false
     enum_inline:
-      - { value: 0x00, name: nm850_vcsel, description: "850 nm VCSEL" }
-      - { value: 0x01, name: nm1310_vcsel, description: "1310 nm VCSEL" }
-      - { value: 0x02, name: nm1550_vcsel, description: "1550 nm VCSEL" }
-      - { value: 0x03, name: nm1310_fp_laser, description: "1310 nm FP laser" }
-      - { value: 0x04, name: nm1310_dfb_laser, description: "1310 nm DFB laser" }
-      - { value: 0x05, name: nm1550_dfb_laser, description: "1550 nm DFB laser" }
-      - { value: 0x06, name: nm1310_eml, description: "1310 nm EML" }
-      - { value: 0x07, name: nm1550_eml, description: "1550 nm EML" }
-      - { value: 0x08, name: others, description: "Others" }
-      - { value: 0x09, name: nm1490_dfb_laser, description: "1490 nm DFB laser" }
-      - { value: 0x0a, name: passive_copper_unequalized, description: "Copper cable, passive, unequalized" }
-      - { value: 0x0b, name: passive_copper_equalized, description: "Copper cable, passive, equalized" }
-      - { value: 0x0c, name: copper_near_far_limiting_active_equalizers, description: "Copper cable with near and far end limiting active equalizers" }
-      - { value: 0x0d, name: copper_far_limiting_active_equalizers, description: "Copper cable with far end limiting active equalizers" }
-      - { value: 0x0e, name: copper_near_limiting_active_equalizers, description: "Copper cable with near end limiting active equalizers" }
-      - { value: 0x0f, name: copper_linear_active_equalizers_deprecated, description: "Copper cable with linear active equalizers (deprecated, do not use for new designs)" }
-      - { value: 0x10, name: c_band_tunable_laser, description: "C-band tunable laser" }
-      - { value: 0x11, name: l_band_tunable_laser, description: "L-band tunable laser" }
-      - { value: 0x12, name: copper_near_far_linear_active_equalizers, description: "Copper cable with near end and far end linear active equalizers" }
-      - { value: 0x13, name: copper_far_linear_active_equalizers, description: "Copper cable with far end linear active equalizers" }
-      - { value: 0x14, name: copper_near_linear_active_equalizers, description: "Copper cable with near end linear active equalizers" }
-      - { value: 0x15..0xff, name: reserved_15_ff, description: "Reserved" }
+      - { value: 0x00, name: nm850_vcsel, unified: vcsel_850nm, description: "850 nm VCSEL" }
+      - { value: 0x01, name: nm1310_vcsel, unified: vcsel_1310nm, description: "1310 nm VCSEL" }
+      - { value: 0x02, name: nm1550_vcsel, unified: vcsel_1550nm, description: "1550 nm VCSEL" }
+      - { value: 0x03, name: nm1310_fp_laser, unified: fp_1310nm, description: "1310 nm FP laser" }
+      - { value: 0x04, name: nm1310_dfb_laser, unified: dfb_1310nm, description: "1310 nm DFB laser" }
+      - { value: 0x05, name: nm1550_dfb_laser, unified: dfb_1550nm, description: "1550 nm DFB laser" }
+      - { value: 0x06, name: nm1310_eml, unified: eml_1310nm, description: "1310 nm EML" }
+      - { value: 0x07, name: nm1550_eml, unified: eml_1550nm, description: "1550 nm EML" }
+      - { value: 0x08, name: others, unified: none, description: "Others" }
+      - { value: 0x09, name: nm1490_dfb_laser, unified: dfb_1490nm, description: "1490 nm DFB laser" }
+      - { value: 0x0a, name: passive_copper_unequalized, unified: copper_unequalized, description: "Copper cable, passive, unequalized" }
+      - { value: 0x0b, name: passive_copper_equalized, unified: copper_passive_equalized, description: "Copper cable, passive, equalized" }
+      - { value: 0x0c, name: copper_near_far_limiting_active_equalizers, unified: copper_limiting_active_near_far, description: "Copper cable with near and far end limiting active equalizers" }
+      - { value: 0x0d, name: copper_far_limiting_active_equalizers, unified: copper_limiting_active_far, description: "Copper cable with far end limiting active equalizers" }
+      - { value: 0x0e, name: copper_near_limiting_active_equalizers, unified: copper_limiting_active_near, description: "Copper cable with near end limiting active equalizers" }
+      - { value: 0x0f, name: copper_linear_active_equalizers_deprecated, unified: copper_linear_active, description: "Copper cable with linear active equalizers (deprecated, do not use for new designs)" }
+      - { value: 0x10, name: c_band_tunable_laser, unified: tunable_c_band, description: "C-band tunable laser" }
+      - { value: 0x11, name: l_band_tunable_laser, unified: tunable_l_band, description: "L-band tunable laser" }
+      - { value: 0x12, name: copper_near_far_linear_active_equalizers, unified: copper_linear_active_near_far, description: "Copper cable with near end and far end linear active equalizers" }
+      - { value: 0x13, name: copper_far_linear_active_equalizers, unified: copper_linear_active_far, description: "Copper cable with far end linear active equalizers" }
+      - { value: 0x14, name: copper_near_linear_active_equalizers, unified: copper_linear_active_near, description: "Copper cable with near end linear active equalizers" }
+      - { value: 0x15..0xff, name: reserved_15_ff, unified: none, description: "Reserved" }
     provenance:
       section: "§ 8.3.9"
       pdf_page: 166

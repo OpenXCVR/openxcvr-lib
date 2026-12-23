@@ -840,6 +840,8 @@ pub struct Binding {
     pub omit_raw: &'static [u64],
     /// Storage octet that is not an exact quantity, compared before the subfield mask.
     pub omit_storage_byte: Option<u8>,
+    /// Added to the raw code of a direct count; zero for every other binding.
+    pub count_offset: u32,
     /// CMIS single-mode length conversion. Absent for every other binding.
     pub cmis_smf: Option<CmisSmfLength>,
     /// Positive claims in schema order; empty for scalar payloads.
@@ -1339,6 +1341,7 @@ const fn ev(
         alternative: false,
         omit_raw: &[],
         omit_storage_byte: None,
+        count_offset: 0,
         cmis_smf: None,
         evidence: &[],
         entries: &[],
@@ -1738,6 +1741,9 @@ fn emit_binding(
     }
     if let Some(byte) = binding.omit_storage_byte {
         overrides.push(format!("omit_storage_byte: Some({byte})"));
+    }
+    if binding.count_offset != 0 {
+        overrides.push(format!("count_offset: {}", binding.count_offset));
     }
     if let Some(spec) = &binding.cmis_smf {
         let factors = spec

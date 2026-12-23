@@ -1364,6 +1364,20 @@ pub struct Media {
     pub media_lane_count: Option<u64>,
     /// Complete ordered list of advertised CMIS application descriptors or SFF compliance declarations at a qualified edition. Never a prefix or the module-wide lane extent.
     pub applications: Option<Vec<Applications>>,
+    /// Advertised module power class, from 1 to 8. The hardware specification of the form factor defines the watts of each class; max_power_w is the module's own limit.
+    pub power_class: Option<u64>,
+    /// Advertised transmitter device or copper cable technology; reserved, undefined and other codes have no unified technology.
+    pub media_technology: Option<Enumerated<MediaTechnology>>,
+    /// Worst-case deviation of the transmitter wavelength, as plus or minus this many nanometres around the nominal wavelength under all normal operating conditions.
+    pub wavelength_tolerance_nm: Option<f64>,
+    /// The module advertises a clock and data recovery circuit in the transmit path; not whether it is in use.
+    pub tx_cdr_supported: Option<bool>,
+    /// The module advertises a clock and data recovery circuit in the receive path; not whether it is in use.
+    pub rx_cdr_supported: Option<bool>,
+    /// The host can bypass the transmit CDR. Absent when the module advertises no transmit CDR.
+    pub tx_cdr_bypass_supported: Option<bool>,
+    /// The host can bypass the receive CDR. Absent when the module advertises no receive CDR.
+    pub rx_cdr_bypass_supported: Option<bool>,
 }
 
 impl Media {
@@ -1386,6 +1400,13 @@ impl Media {
             host_lane_count: None,
             media_lane_count: None,
             applications: None,
+            power_class: None,
+            media_technology: None,
+            wavelength_tolerance_nm: None,
+            tx_cdr_supported: None,
+            rx_cdr_supported: None,
+            tx_cdr_bypass_supported: None,
+            rx_cdr_bypass_supported: None,
         };
         for (concept, value) in values {
             match concept {
@@ -1542,6 +1563,26 @@ impl Media {
                         records.push(record);
                     }
                     result.applications = Some(records);
+                }
+                Concept::PowerClass => result.power_class = Some(expect_count(concept, value)?),
+                Concept::MediaTechnology => {
+                    result.media_technology =
+                        Some(expect_enum(concept, value, MediaTechnology::from_name)?)
+                }
+                Concept::WavelengthToleranceNm => {
+                    result.wavelength_tolerance_nm = Some(expect_quantity(concept, value)?)
+                }
+                Concept::TxCdrSupported => {
+                    result.tx_cdr_supported = Some(expect_flag(concept, value)?)
+                }
+                Concept::RxCdrSupported => {
+                    result.rx_cdr_supported = Some(expect_flag(concept, value)?)
+                }
+                Concept::TxCdrBypassSupported => {
+                    result.tx_cdr_bypass_supported = Some(expect_flag(concept, value)?)
+                }
+                Concept::RxCdrBypassSupported => {
+                    result.rx_cdr_bypass_supported = Some(expect_flag(concept, value)?)
                 }
                 _ => return Err(mismatch(concept, "expected a leaf concept of this area")),
             }
@@ -1701,6 +1742,33 @@ impl Media {
                 items.push(Value::Record(members));
             }
             values.push((Concept::Applications, Value::List(items)));
+        }
+        if let Some(value) = &self.power_class {
+            values.push((Concept::PowerClass, Value::Count(*value)));
+        }
+        if let Some(value) = &self.media_technology {
+            values.push((
+                Concept::MediaTechnology,
+                Value::Enumeration {
+                    name: value.name.clone(),
+                    unified: value.value.as_ref().map(|value| value.name()),
+                },
+            ));
+        }
+        if let Some(value) = &self.wavelength_tolerance_nm {
+            values.push((Concept::WavelengthToleranceNm, Value::Quantity(*value)));
+        }
+        if let Some(value) = &self.tx_cdr_supported {
+            values.push((Concept::TxCdrSupported, Value::Flag(*value)));
+        }
+        if let Some(value) = &self.rx_cdr_supported {
+            values.push((Concept::RxCdrSupported, Value::Flag(*value)));
+        }
+        if let Some(value) = &self.tx_cdr_bypass_supported {
+            values.push((Concept::TxCdrBypassSupported, Value::Flag(*value)));
+        }
+        if let Some(value) = &self.rx_cdr_bypass_supported {
+            values.push((Concept::RxCdrBypassSupported, Value::Flag(*value)));
         }
         values
     }

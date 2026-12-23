@@ -24,15 +24,15 @@ pub struct Sff8636Page00hUpperAdministrative {
     pub power_class_low: u8,
     /// Description: not recorded.
     ///
-    /// Recorded specification quotation: CDR present in Rx path
+    /// Recorded specification quotation: CDR present in Rx
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.2 · pdf_page: 46 · table: Table 6-16
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.11 and 2.12 § 6.3.2 · pdf_page: 48, 49 · table: Table 6-16 · lineage: Bound at Rev 2.11 and 2.12 only; earlier windows have no cached document.
     pub rx_cdr_present: bool,
     /// Description: not recorded.
     ///
-    /// Recorded specification quotation: CDR present in Tx path
+    /// Recorded specification quotation: CDR present in Tx
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.2 · pdf_page: 46 · table: Table 6-16
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.11 and 2.12 § 6.3.2 · pdf_page: 48, 49 · table: Table 6-16 · lineage: Bound at Rev 2.11 and 2.12 only; earlier windows have no cached document.
     pub tx_cdr_present: bool,
     /// Description: not recorded.
     ///
@@ -306,7 +306,7 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded specification quotation: Wavelength Tolerance or Copper Cable Attenuation
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.20 · pdf_page: 52 · table: Table 6-15
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.11 and 2.12 § 6.3.20 · pdf_page: 53, 55 · table: Tables 6-15 and 6-20 · lineage: Bound at Rev 2.11 and 2.12 only; earlier windows have no cached document.
     pub wavelength_tolerance_or_copper_attenuation_7_12p9ghz: u16,
     /// Description: not recorded.
     ///

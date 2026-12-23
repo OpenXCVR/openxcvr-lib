@@ -164,6 +164,13 @@ impl Area {
                 Concept::ApplicationsComplianceBit,
                 Concept::ApplicationsComplianceCode,
                 Concept::ApplicationsComplianceName,
+                Concept::PowerClass,
+                Concept::MediaTechnology,
+                Concept::WavelengthToleranceNm,
+                Concept::TxCdrSupported,
+                Concept::RxCdrSupported,
+                Concept::TxCdrBypassSupported,
+                Concept::RxCdrBypassSupported,
             ],
             Area::Readings => &[
                 Concept::TemperatureC,
@@ -821,6 +828,20 @@ pub enum Concept {
     ApplicationsComplianceCode,
     /// Published compliance label when the table and any qualifiers assign one.
     ApplicationsComplianceName,
+    /// Advertised module power class, from 1 to 8. The hardware specification of the form factor defines the watts of each class; max_power_w is the module's own limit.
+    PowerClass,
+    /// Advertised transmitter device or copper cable technology; reserved, undefined and other codes have no unified technology.
+    MediaTechnology,
+    /// Worst-case deviation of the transmitter wavelength, as plus or minus this many nanometres around the nominal wavelength under all normal operating conditions.
+    WavelengthToleranceNm,
+    /// The module advertises a clock and data recovery circuit in the transmit path; not whether it is in use.
+    TxCdrSupported,
+    /// The module advertises a clock and data recovery circuit in the receive path; not whether it is in use.
+    RxCdrSupported,
+    /// The host can bypass the transmit CDR. Absent when the module advertises no transmit CDR.
+    TxCdrBypassSupported,
+    /// The host can bypass the receive CDR. Absent when the module advertises no receive CDR.
+    RxCdrBypassSupported,
     /// Active CMIS VDM instances in descriptor order, with passive samples and threshold sets. No flags or freeze controls are read.
     VdmObservables,
     /// One-based VDM instance number across advertised groups.
@@ -1005,7 +1026,7 @@ struct ConceptMeta {
 
 // One row per Concept discriminant, in vocabulary order.
 #[rustfmt::skip]
-const CONCEPT_META: [ConceptMeta; 225] = [
+const CONCEPT_META: [ConceptMeta; 232] = [
     ConceptMeta { name: "tx_disable_control", area: Area::Controls, kind: ConceptKind::Flag, cardinality: Cardinality::Lane, unit: None, record: None, health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
     ConceptMeta { name: "low_power_control", area: Area::Controls, kind: ConceptKind::Flag, cardinality: Cardinality::Module, unit: None, record: None, health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
     ConceptMeta { name: "software_reset_control", area: Area::Controls, kind: ConceptKind::Flag, cardinality: Cardinality::Module, unit: None, record: None, health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
@@ -1148,6 +1169,13 @@ const CONCEPT_META: [ConceptMeta; 225] = [
     ConceptMeta { name: "applications.compliance_bit", area: Area::Media, kind: ConceptKind::Count, cardinality: Cardinality::Module, unit: None, record: Some(Concept::Applications), health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
     ConceptMeta { name: "applications.compliance_code", area: Area::Media, kind: ConceptKind::Count, cardinality: Cardinality::Module, unit: None, record: Some(Concept::Applications), health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
     ConceptMeta { name: "applications.compliance_name", area: Area::Media, kind: ConceptKind::Text, cardinality: Cardinality::Module, unit: None, record: Some(Concept::Applications), health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
+    ConceptMeta { name: "power_class", area: Area::Media, kind: ConceptKind::Count, cardinality: Cardinality::Module, unit: None, record: None, health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
+    ConceptMeta { name: "media_technology", area: Area::Media, kind: ConceptKind::Enumeration, cardinality: Cardinality::Module, unit: None, record: None, health_reading: None, members: &[], composite: None, enumeration: Some("media_technology"), is_list: false },
+    ConceptMeta { name: "wavelength_tolerance_nm", area: Area::Media, kind: ConceptKind::Quantity, cardinality: Cardinality::Module, unit: Some(Unit::Nm), record: None, health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
+    ConceptMeta { name: "tx_cdr_supported", area: Area::Media, kind: ConceptKind::Flag, cardinality: Cardinality::Module, unit: None, record: None, health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
+    ConceptMeta { name: "rx_cdr_supported", area: Area::Media, kind: ConceptKind::Flag, cardinality: Cardinality::Module, unit: None, record: None, health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
+    ConceptMeta { name: "tx_cdr_bypass_supported", area: Area::Media, kind: ConceptKind::Flag, cardinality: Cardinality::Module, unit: None, record: None, health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
+    ConceptMeta { name: "rx_cdr_bypass_supported", area: Area::Media, kind: ConceptKind::Flag, cardinality: Cardinality::Module, unit: None, record: None, health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
     ConceptMeta { name: "vdm_observables", area: Area::Monitoring, kind: ConceptKind::Record, cardinality: Cardinality::Module, unit: None, record: None, health_reading: None, members: &[Concept::VdmObservablesInstance, Concept::VdmObservablesObservableType, Concept::VdmObservablesMonitoredResource, Concept::VdmObservablesThresholdSet, Concept::VdmObservablesSampleRaw, Concept::VdmObservablesSampleEncoding, Concept::VdmObservablesSample, Concept::VdmObservablesHighAlarm, Concept::VdmObservablesLowAlarm, Concept::VdmObservablesHighWarning, Concept::VdmObservablesLowWarning], composite: None, enumeration: None, is_list: true },
     ConceptMeta { name: "vdm_observables.instance", area: Area::Monitoring, kind: ConceptKind::Count, cardinality: Cardinality::Module, unit: None, record: Some(Concept::VdmObservables), health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
     ConceptMeta { name: "vdm_observables.observable_type", area: Area::Monitoring, kind: ConceptKind::Count, cardinality: Cardinality::Module, unit: None, record: Some(Concept::VdmObservables), health_reading: None, members: &[], composite: None, enumeration: None, is_list: false },
@@ -1378,6 +1406,13 @@ impl Concept {
         Concept::ApplicationsComplianceBit,
         Concept::ApplicationsComplianceCode,
         Concept::ApplicationsComplianceName,
+        Concept::PowerClass,
+        Concept::MediaTechnology,
+        Concept::WavelengthToleranceNm,
+        Concept::TxCdrSupported,
+        Concept::RxCdrSupported,
+        Concept::TxCdrBypassSupported,
+        Concept::RxCdrBypassSupported,
         Concept::VdmObservables,
         Concept::VdmObservablesInstance,
         Concept::VdmObservablesObservableType,
@@ -1656,6 +1691,13 @@ impl Concept {
             "applications.compliance_bit" => Some(Concept::ApplicationsComplianceBit),
             "applications.compliance_code" => Some(Concept::ApplicationsComplianceCode),
             "applications.compliance_name" => Some(Concept::ApplicationsComplianceName),
+            "power_class" => Some(Concept::PowerClass),
+            "media_technology" => Some(Concept::MediaTechnology),
+            "wavelength_tolerance_nm" => Some(Concept::WavelengthToleranceNm),
+            "tx_cdr_supported" => Some(Concept::TxCdrSupported),
+            "rx_cdr_supported" => Some(Concept::RxCdrSupported),
+            "tx_cdr_bypass_supported" => Some(Concept::TxCdrBypassSupported),
+            "rx_cdr_bypass_supported" => Some(Concept::RxCdrBypassSupported),
             "vdm_observables" => Some(Concept::VdmObservables),
             "vdm_observables.instance" => Some(Concept::VdmObservablesInstance),
             "vdm_observables.observable_type" => Some(Concept::VdmObservablesObservableType),

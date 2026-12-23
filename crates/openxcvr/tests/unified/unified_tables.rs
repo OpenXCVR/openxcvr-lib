@@ -133,9 +133,12 @@ fn every_binding_matches_the_family_catalog_at_its_revision() {
                 // SFF-8472 12.3–12.5a Table 5-3 advertises a set of media
                 // claims, not one scalar code. All other enumerations and
                 // scale operands still require enum entries.
-                let expects_evidence = family == Family::Sff8472
+                // SFF-8636 Table 6-20 entries already name a media class, so
+                // the technology over the same code is stated as claims too.
+                let expects_evidence = (family == Family::Sff8472
                     && *rev >= Rev::SFF8472_12_3
-                    && binding.concept == Concept::MediaType;
+                    && binding.concept == Concept::MediaType)
+                    || (family == Family::Sff8636 && binding.concept == Concept::MediaTechnology);
                 // Application IDs stay raw counts, but their source tables
                 // provide a name when the code and edition allow one.
                 let application_id = matches!(
@@ -143,9 +146,25 @@ fn every_binding_matches_the_family_catalog_at_its_revision() {
                     Concept::ApplicationsHostInterfaceCode
                         | Concept::ApplicationsMediaInterfaceCode
                 );
+                // The raw power class codes are labelled with the class each one
+                // denotes, which must be the code plus the binding's offset.
+                let power_class = binding.concept == Concept::PowerClass;
+                if power_class {
+                    assert_eq!(binding.entries.len(), 8);
+                    for entry in binding.entries {
+                        let EntryCode::Single(code) = entry.code else {
+                            panic!("power class range")
+                        };
+                        let class = code + u64::from(binding.count_offset);
+                        assert_eq!(entry.name, format!("power_class_{class}"));
+                    }
+                } else {
+                    assert_eq!(binding.count_offset, 0);
+                }
                 let expects_entries = (binding.concept.kind() == ConceptKind::Enumeration
                     || binding.role == Some(Role::Scale)
-                    || application_id)
+                    || application_id
+                    || power_class)
                     && !expects_evidence;
                 let description = format!("{family:?} {} {}", rev.as_str(), binding.concept.name());
                 assert_eq!(

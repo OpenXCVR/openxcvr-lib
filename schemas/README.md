@@ -332,6 +332,11 @@ they do not provide a known clearing binding.
   row is not an operand, an advertisement, or a capability extent. The
   primary field must be the six-bit base at bit 0 of one octet, and the
   extension field the two bits at bit 6 of one octet.
+- a direct, module-scoped count may declare `count_offset: <n>`, a positive
+  integer added to the raw code, for a field that numbers its values from a
+  nonzero base (CMIS `ModulePowerClass` code 0 is class 1). The field must be a
+  plain unsigned code of at most 32 bits. It is not legal on a record member, a
+  lane count, a role, a scaled value or decimal text.
 - `agree_bounded` roles require two supplied unsigned octets with integral metre
   LSBs and no binding-level scaling or omission. Zero makes no claim, `ff` is
   strictly above `fe` in that operand's units, and all other codes are exact.
@@ -343,7 +348,7 @@ they do not provide a known clearing binding.
   or `unified: none` when the entry has no unified counterpart. A binding's
   optional `enum_name_before: { entry, until, name }` changes only the unified
   result's family name before an exclusive revision bound; the raw enum stays
-  unchanged.
+  unchanged. `entry` must exist in every revision before that bound.
 - a direct enumeration can use ordered `evidence` rules instead of a scalar
   code table. Each rule names a positive claim (`name`, passive `when`, and
   `unified`); optional `guard_before: { until, when }` adds another passive

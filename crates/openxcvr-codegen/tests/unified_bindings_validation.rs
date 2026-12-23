@@ -1848,6 +1848,124 @@ fn storage_octet_exclusion_is_a_one_byte_quantity_value_or_direct_binding() {
     assert!(msg.contains("in-range"), "{msg}");
 }
 
+/// An older name may be given for an inline code, but only for one that exists.
+#[test]
+fn enum_name_before_names_an_inline_code() {
+    let fields = |entry: &str| {
+        page(&format!(
+            r#"
+  - name: link
+    offset: 0
+    size_bytes: 1
+    type: u8
+    provides:
+      concept: link_state
+      enum_name_before: {{ entry: {entry}, until: "5.3", name: off }}
+    enum_inline:
+      - {{ value: 0, name: down, unified: down }}
+      - {{ value: 1, name: up, unified: up }}
+"#
+        ))
+    };
+    validate(&load_case(&[("mon.yaml", &fields("down"))], &[], ""))
+        .unwrap_or_else(|err| panic!("an inline code may have an older name: {err:#}"));
+    let msg = rejection(
+        &load_case(&[("mon.yaml", &fields("dwon"))], &[], ""),
+        "link",
+        "link_state",
+    );
+    assert!(msg.contains("has no entry dwon"), "{msg}");
+
+    // The name must be there in each edition that the older name covers.
+    let renamed = fields("down")
+        + r#"    changed_in:
+      - rev: "4.0"
+        enum_inline:
+          - { value: 0, name: legacy_down, unified: down }
+          - { value: 1, name: up, unified: up }
+      - rev: "5.3"
+        enum_inline:
+          - { value: 0, name: down, unified: down }
+          - { value: 1, name: up, unified: up }
+"#;
+    let msg = rejection(
+        &load_case(&[("mon.yaml", &renamed)], &[], ""),
+        "link",
+        "link_state",
+    );
+    assert!(msg.contains("revision 4.0 has no entry down"), "{msg}");
+}
+
+/// `count_offset` turns a zero-based code into the count it denotes. It is legal
+/// only where one scalar code is the whole module count.
+#[test]
+fn count_offset_is_for_a_direct_module_count_of_one_scalar_code() {
+    let class = "  - { name: class, code: 9, cardinality: module, kind: count, description: A class number. }\n";
+    let good = r#"
+  - name: class_code
+    offset: 0
+    bit_offset: 5
+    bit_width: 3
+    type: u3
+    provides: { concept: class, count_offset: 1 }
+"#;
+    let check = |fields: &str| load_case(&[("mon.yaml", &page(fields))], &[], class);
+    validate(&check(good)).unwrap_or_else(|err| panic!("a direct count may be offset: {err:#}"));
+
+    let row = |shape: &str, provides: &str| {
+        format!("  - name: class_code\n    offset: 0\n{shape}    provides: {{ {provides}, count_offset: 1 }}\n")
+    };
+    for (bad, concept) in [
+        // An offset of zero says nothing.
+        (good.replace("count_offset: 1", "count_offset: 0"), "class"),
+        // Several instances are not one module count.
+        (
+            row(
+                "    type: u8\n    instances: { index: slot, start: 1, end: 2 }\n",
+                "concept: class",
+            ),
+            "class",
+        ),
+        // Decimal text has its own decoder.
+        (
+            row("    size_bytes: 2\n    type: ascii\n", "concept: class"),
+            "class",
+        ),
+        // A scaled field decodes to a quantity, not to a code.
+        (
+            row(
+                "    type: u8\n    encoding: { kind: scaled_unsigned, lsb_units: \"1 mW\" }\n",
+                "concept: class",
+            ),
+            "class",
+        ),
+        // So does a half-precision field, without an encoding of its own.
+        (
+            row(
+                "    size_bytes: 2\n    type: f16be\n    unit: ratio\n",
+                "concept: class",
+            ),
+            "class",
+        ),
+        // A record member may use another decoder.
+        (
+            row("    type: u8\n", "concept: date_code.year"),
+            "date_code.year",
+        ),
+        // Not a count.
+        (
+            row(
+                "    type: u8\n    encoding: { kind: scaled_unsigned, lsb_units: \"1 mW\" }\n",
+                "concept: tx_power, project_lane: 1",
+            ),
+            "tx_power",
+        ),
+    ] {
+        let msg = rejection(&check(&bad), "class_code", concept);
+        assert!(msg.contains("count_offset"), "{bad}\n{msg}");
+    }
+}
+
 #[test]
 fn cmis_cable_length_census_is_scale_or_the_existing_direct_form() {
     use openxcvr_codegen::ir::unified::ResolvedFactor;

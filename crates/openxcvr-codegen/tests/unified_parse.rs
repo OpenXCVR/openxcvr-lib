@@ -156,6 +156,21 @@ fn real_unified_documents_load() {
         .iter()
         .any(|unit| unit.name == "nm" && unit.dimension == "length"));
 
+    // Codes are ABI identities: these were never used before and stay fixed.
+    for (name, code, kind) in [
+        ("power_class", 312, "count"),
+        ("media_technology", 313, "enumeration"),
+        ("wavelength_tolerance_nm", 314, "quantity"),
+        ("tx_cdr_supported", 315, "flag"),
+        ("rx_cdr_supported", 316, "flag"),
+        ("tx_cdr_bypass_supported", 317, "flag"),
+        ("rx_cdr_bypass_supported", 318, "flag"),
+    ] {
+        let concept = media_concept(name);
+        assert_eq!((concept.code, concept.kind.as_str()), (Some(code), kind));
+        assert_eq!(concept.cardinality.as_deref(), Some("module"));
+    }
+
     let media_type = media_concept("media_type");
     assert_eq!(
         (
@@ -280,6 +295,7 @@ fn provides_parses_both_forms_and_absent_stays_absent() {
                 alternative: false,
                 omit_raw: vec![],
                 omit_if_storage_byte: None,
+                count_offset: None,
                 cmis_smf_length: None,
                 enum_name_before: None,
                 evidence: vec![],
@@ -343,6 +359,7 @@ fn provides_survives_resolve_field_for_rev() {
                 alternative: false,
                 omit_raw: vec![],
                 omit_if_storage_byte: None,
+                count_offset: None,
                 cmis_smf_length: None,
                 enum_name_before: None,
                 evidence: vec![],

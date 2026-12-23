@@ -550,6 +550,10 @@ pub struct ProvidesMapping {
     /// subfield mask. Absent when the binding has no such exclusion.
     #[serde(default)]
     pub omit_if_storage_byte: Option<u64>,
+    /// Added to the raw code of a direct module count, for a field that
+    /// stores a count from a nonzero base (`000b` is class 1).
+    #[serde(default)]
+    pub count_offset: Option<u32>,
     /// CMIS single-mode length conversion. Absent on every other binding.
     #[serde(default)]
     pub cmis_smf_length: Option<CmisSmfLengthSpec>,

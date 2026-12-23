@@ -2720,7 +2720,10 @@ pub(super) fn decode(
                 number
             })
         }
-        (ConceptKind::Count, _) => Value::Count(raw(entry, view, concept)?),
+        (ConceptKind::Count, _) => {
+            // Generation admits an offset only on a scalar code of 32 bits or less.
+            Value::Count(raw(entry, view, concept)? + u64::from(binding.count_offset))
+        }
         (ConceptKind::Flag, FieldKind::Bool) => Value::Flag(raw(entry, view, concept)? != 0),
         (ConceptKind::Quantity, _) if concept.unit() == Some(Unit::DBm) => {
             return quantity_source(binding, entry, view)?
@@ -2971,6 +2974,7 @@ mod tests {
         alternative: false,
         omit_raw: &[],
         omit_storage_byte: None,
+        count_offset: 0,
         cmis_smf: None,
         evidence: &[],
         entries: &[],
@@ -3366,7 +3370,7 @@ mod tests {
             };
             let (_, flat) = bank_pm_snapshot(reported, true);
             assert!(plan(&flat).unwrap().is_empty());
-            assert_unqualified_neighbors(&resolved[0].entries[0], bank_ad, &[141, 143]);
+            assert_unqualified_neighbors(&resolved[0].entries[0], bank_ad, &[143]);
             match plan(&snapshot) {
                 Ok(reads) => assert_eq!(reads, [bank_ad]),
                 Err(error) => refusals.push(format!("{reported:02X}h: {error}")),
@@ -3737,7 +3741,8 @@ mod tests {
         // only after an optical media code, and never widens onto byte 202
         // or Page 01h lengths. Paged modules need the banks advertisement
         // for media_lane_count, monitor advertisements for readings and
-        // thresholds, and the control/flag advertisements for status.
+        // thresholds, the control/flag advertisements for status, and the CDR
+        // advertisements (161, 162), which also gate their bypass bits.
         // Capability must not acquire any of those areas' payload.
         let covered = |parts: &[(u8, &[u8])]| {
             planned(parts)
@@ -3776,7 +3781,7 @@ mod tests {
         };
         let monitors_and_flags = Range {
             page: 1,
-            ..range(157, 4)
+            ..range(157, 6)
         };
         assert_eq!(
             planned(&[(1, &[0x53, 0x00])]),
@@ -3846,6 +3851,7 @@ mod tests {
             alternative: false,
             omit_raw: &[],
             omit_storage_byte: None,
+            count_offset: 0,
             cmis_smf: None,
             evidence: &[],
             entries: &[],

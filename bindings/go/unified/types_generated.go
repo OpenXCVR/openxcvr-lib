@@ -555,6 +555,13 @@ var ConceptCodes = map[string]int32{
 	"applications.compliance_bit":                     45,
 	"applications.compliance_code":                    46,
 	"applications.compliance_name":                    47,
+	"power_class":                                     312,
+	"media_technology":                                313,
+	"wavelength_tolerance_nm":                         314,
+	"tx_cdr_supported":                                315,
+	"rx_cdr_supported":                                316,
+	"tx_cdr_bypass_supported":                         317,
+	"rx_cdr_bypass_supported":                         318,
 	"vdm_observables":                                 300,
 	"vdm_observables.instance":                        301,
 	"vdm_observables.observable_type":                 302,
@@ -711,6 +718,28 @@ var enumValues = map[string][]string{
 		"copper",
 		"active_cable",
 		"base_t",
+	},
+	"media_technology": {
+		"vcsel_850nm",
+		"vcsel_1310nm",
+		"vcsel_1550nm",
+		"fp_1310nm",
+		"dfb_1310nm",
+		"dfb_1550nm",
+		"eml_1310nm",
+		"eml_1550nm",
+		"dfb_1490nm",
+		"tunable_c_band",
+		"tunable_l_band",
+		"copper_unequalized",
+		"copper_passive_equalized",
+		"copper_limiting_active_near_far",
+		"copper_limiting_active_far",
+		"copper_limiting_active_near",
+		"copper_linear_active",
+		"copper_linear_active_near_far",
+		"copper_linear_active_far",
+		"copper_linear_active_near",
 	},
 	"health_verdict": {
 		"ok",
@@ -893,6 +922,13 @@ var conceptTypes = map[string]reflect.Type{
 	"applications.compliance_bit":                     reflect.TypeOf((*uint64)(nil)).Elem(),
 	"applications.compliance_code":                    reflect.TypeOf((*uint64)(nil)).Elem(),
 	"applications.compliance_name":                    reflect.TypeOf((*string)(nil)).Elem(),
+	"power_class":                                     reflect.TypeOf((*uint64)(nil)).Elem(),
+	"media_technology":                                reflect.TypeOf((*Enumerated)(nil)).Elem(),
+	"wavelength_tolerance_nm":                         reflect.TypeOf((*float64)(nil)).Elem(),
+	"tx_cdr_supported":                                reflect.TypeOf((*bool)(nil)).Elem(),
+	"rx_cdr_supported":                                reflect.TypeOf((*bool)(nil)).Elem(),
+	"tx_cdr_bypass_supported":                         reflect.TypeOf((*bool)(nil)).Elem(),
+	"rx_cdr_bypass_supported":                         reflect.TypeOf((*bool)(nil)).Elem(),
 	"vdm_observables":                                 reflect.TypeOf((*[]VdmObservables)(nil)).Elem(),
 	"vdm_observables.instance":                        reflect.TypeOf((*uint64)(nil)).Elem(),
 	"vdm_observables.observable_type":                 reflect.TypeOf((*uint64)(nil)).Elem(),
@@ -998,6 +1034,7 @@ var conceptEnums = map[string]string{
 	"form_factor":                              "form_factor",
 	"connector":                                "connector",
 	"media_type":                               "media_type",
+	"media_technology":                         "media_technology",
 	"module_state":                             "module_state",
 	"data_path_state":                          "data_path_state",
 }
@@ -1183,15 +1220,22 @@ func (x *Xcvr) Identity() (*Identity, error) {
 }
 
 type Media struct {
-	Standard       Standard       `json:"standard"`
-	Connector      *Enumerated    `json:"connector,omitempty" enum:"connector"`
-	Reach          *Reach         `json:"reach,omitempty" enum:""`
-	MaxPowerW      *float64       `json:"max_power_w,omitempty" enum:""`
-	WavelengthNm   *float64       `json:"wavelength_nm,omitempty" enum:""`
-	MediaType      *Enumerated    `json:"media_type,omitempty" enum:"media_type"`
-	HostLaneCount  *uint64        `json:"host_lane_count,omitempty" enum:""`
-	MediaLaneCount *uint64        `json:"media_lane_count,omitempty" enum:""`
-	Applications   []Applications `json:"applications,omitempty" enum:""`
+	Standard              Standard       `json:"standard"`
+	Connector             *Enumerated    `json:"connector,omitempty" enum:"connector"`
+	Reach                 *Reach         `json:"reach,omitempty" enum:""`
+	MaxPowerW             *float64       `json:"max_power_w,omitempty" enum:""`
+	WavelengthNm          *float64       `json:"wavelength_nm,omitempty" enum:""`
+	MediaType             *Enumerated    `json:"media_type,omitempty" enum:"media_type"`
+	HostLaneCount         *uint64        `json:"host_lane_count,omitempty" enum:""`
+	MediaLaneCount        *uint64        `json:"media_lane_count,omitempty" enum:""`
+	Applications          []Applications `json:"applications,omitempty" enum:""`
+	PowerClass            *uint64        `json:"power_class,omitempty" enum:""`
+	MediaTechnology       *Enumerated    `json:"media_technology,omitempty" enum:"media_technology"`
+	WavelengthToleranceNm *float64       `json:"wavelength_tolerance_nm,omitempty" enum:""`
+	TxCdrSupported        *bool          `json:"tx_cdr_supported,omitempty" enum:""`
+	RxCdrSupported        *bool          `json:"rx_cdr_supported,omitempty" enum:""`
+	TxCdrBypassSupported  *bool          `json:"tx_cdr_bypass_supported,omitempty" enum:""`
+	RxCdrBypassSupported  *bool          `json:"rx_cdr_bypass_supported,omitempty" enum:""`
 }
 
 func (x *Xcvr) Media() (*Media, error) {

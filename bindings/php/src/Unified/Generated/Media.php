@@ -16,6 +16,13 @@ public const FIELDS = [
 'host_lane_count' => ['kind' => 'count'],
 'media_lane_count' => ['kind' => 'count'],
 'applications' => ['kind' => 'record', 'class' => Applications::class, 'list' => true],
+'power_class' => ['kind' => 'count'],
+'media_technology' => ['kind' => 'enumeration', 'enum' => 'media_technology'],
+'wavelength_tolerance_nm' => ['kind' => 'quantity'],
+'tx_cdr_supported' => ['kind' => 'flag'],
+'rx_cdr_supported' => ['kind' => 'flag'],
+'tx_cdr_bypass_supported' => ['kind' => 'flag'],
+'rx_cdr_bypass_supported' => ['kind' => 'flag'],
 ];
 public function __construct(
 public Standard $standard,
@@ -27,5 +34,12 @@ public ?Enumerated $media_type = null,
 public ?int $host_lane_count = null,
 public ?int $media_lane_count = null,
 public ?array $applications = null,
+public ?int $power_class = null,
+public ?Enumerated $media_technology = null,
+public ?float $wavelength_tolerance_nm = null,
+public ?bool $tx_cdr_supported = null,
+public ?bool $rx_cdr_supported = null,
+public ?bool $tx_cdr_bypass_supported = null,
+public ?bool $rx_cdr_bypass_supported = null,
 ) {}
 }

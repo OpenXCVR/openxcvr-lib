@@ -124,6 +124,51 @@ concepts:
       - {name: compliance_bit, code: 45, kind: count, description: LSB-numbered wire bit in that byte; bit 7 is the most significant.}
       - {name: compliance_code, code: 46, kind: count, description: Nonzero raw value of an active enumerated SFF compliance source including unknown codes.}
       - {name: compliance_name, code: 47, kind: text, description: Published compliance label when the table and any qualifiers assign one.}
+  # Codes 48-311 belong to other areas. The media area continues at 312.
+  # Not bound, although the family states something related:
+  # - SFF-8636 power class is spread over byte 129 bits 7:6, 5 and 1:0, whose
+  #   meanings depend on one another; no single field or operation gives it.
+  # - SFF-8636 byte 194 advertises CDR on/off control, which that standard does
+  #   not describe as a bypass.
+  # - SFF-8472 has power levels, not power classes, and one retimer/CDR bit
+  #   for both directions; it has no transmitter technology or tolerance field.
+  - name: power_class
+    code: 312
+    cardinality: module
+    kind: count
+    description: Advertised module power class, from 1 to 8. The hardware specification of the form factor defines the watts of each class; max_power_w is the module's own limit.
+  - name: media_technology
+    code: 313
+    cardinality: module
+    kind: enumeration
+    enumeration: media_technology
+    description: Advertised transmitter device or copper cable technology; reserved, undefined and other codes have no unified technology.
+  - name: wavelength_tolerance_nm
+    code: 314
+    cardinality: module
+    kind: quantity
+    unit: nm
+    description: Worst-case deviation of the transmitter wavelength, as plus or minus this many nanometres around the nominal wavelength under all normal operating conditions.
+  - name: tx_cdr_supported
+    code: 315
+    cardinality: module
+    kind: flag
+    description: The module advertises a clock and data recovery circuit in the transmit path; not whether it is in use.
+  - name: rx_cdr_supported
+    code: 316
+    cardinality: module
+    kind: flag
+    description: The module advertises a clock and data recovery circuit in the receive path; not whether it is in use.
+  - name: tx_cdr_bypass_supported
+    code: 317
+    cardinality: module
+    kind: flag
+    description: The host can bypass the transmit CDR. Absent when the module advertises no transmit CDR.
+  - name: rx_cdr_bypass_supported
+    code: 318
+    cardinality: module
+    kind: flag
+    description: The host can bypass the receive CDR. Absent when the module advertises no receive CDR.
 
 # Lists are ordered by source as declared below, then descending wire bit in a byte.
 # Enumerated codes use the undated external registry those editions reference.

@@ -33,7 +33,8 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.2", pdf_page: 46, table: "Table 6-16", quote: "CDR present in Rx path" }
+    provides: { concept: rx_cdr_supported, since: "2.11" }
+    provenance: { section: "SFF-8636 Rev 2.11 and 2.12 § 6.3.2", pdf_page: [48, 49], table: "Table 6-16", quote: "CDR present in Rx", lineage: "Bound at Rev 2.11 and 2.12 only; earlier windows have no cached document." }
 
   - name: tx_cdr_present
     display_name: TxCDRPresent
@@ -43,7 +44,8 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.2", pdf_page: 46, table: "Table 6-16", quote: "CDR present in Tx path" }
+    provides: { concept: tx_cdr_supported, since: "2.11" }
+    provenance: { section: "SFF-8636 Rev 2.11 and 2.12 § 6.3.2", pdf_page: [48, 49], table: "Table 6-16", quote: "CDR present in Tx", lineage: "Bound at Rev 2.11 and 2.12 only; earlier windows have no cached document." }
 
   - name: clei_present
     display_name: CLEIPresent

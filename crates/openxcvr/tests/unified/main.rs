@@ -21,6 +21,7 @@ mod unified_lane_editions;
 #[cfg(target_os = "linux")]
 mod unified_live_opens;
 mod unified_media_applications;
+mod unified_media_details;
 mod unified_media_lanes;
 mod unified_media_power;
 mod unified_media_reach;

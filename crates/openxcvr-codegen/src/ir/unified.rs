@@ -365,6 +365,8 @@ pub struct ResolvedBinding {
     /// Storage octet that does not denote an exact value, compared before the
     /// subfield mask. `None` when the binding has no such exclusion.
     pub omit_storage_byte: Option<u8>,
+    /// Added to the raw code of a direct count; zero when none is declared.
+    pub count_offset: u32,
     /// CMIS single-mode length conversion, when this direct binding declares one.
     pub cmis_smf: Option<ResolvedCmisSmf>,
     /// Positive observations combined to form a supplied enumeration.

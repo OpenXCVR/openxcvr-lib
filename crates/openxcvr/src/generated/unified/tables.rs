@@ -158,6 +158,8 @@ pub struct Binding {
     pub omit_raw: &'static [u64],
     /// Storage octet that is not an exact quantity, compared before the subfield mask.
     pub omit_storage_byte: Option<u8>,
+    /// Added to the raw code of a direct count; zero for every other binding.
+    pub count_offset: u32,
     /// CMIS single-mode length conversion. Absent for every other binding.
     pub cmis_smf: Option<CmisSmfLength>,
     /// Positive claims in schema order; empty for scalar payloads.
@@ -277,355 +279,381 @@ const PR_27: PrerequisiteEquals = prereq("page_00h_administrative.connector_type
 #[rustfmt::skip]
 const PR_28: PrerequisiteEquals = prereq("lower_memory.media_type", 80, 0, 85, 1, false, FieldKind::U8, 0, 8, 2);
 #[rustfmt::skip]
-const PR_29: PrerequisiteEquals = prereq("page_01h_advertising.rx_optical_power_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 2, 1, 1);
+const PR_29: PrerequisiteEquals = prereq("rx_cdr_supported", 80, 1, 162, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_30: PrerequisiteEquals = prereq("page_01h_advertising.rx_power_measurement_type", 80, 1, 151, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_30: PrerequisiteEquals = prereq("page_01h_advertising.rx_optical_power_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_31: PrerequisiteEquals = prereq("page_01h_advertising.vcc_mon_supported", 80, 1, 159, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_31: PrerequisiteEquals = prereq("page_01h_advertising.rx_power_measurement_type", 80, 1, 151, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_32: PrerequisiteEquals = prereq("page_01h_advertising.temp_mon_supported", 80, 1, 159, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_32: PrerequisiteEquals = prereq("page_01h_advertising.vcc_mon_supported", 80, 1, 159, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_33: PrerequisiteEquals = prereq("page_01h_advertising.tx_bias_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_33: PrerequisiteEquals = prereq("page_01h_advertising.temp_mon_supported", 80, 1, 159, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_34: PrerequisiteEquals = prereq("page_01h_advertising.tx_bias_current_scaling_factor", 80, 1, 160, 1, false, FieldKind::U2, 3, 2, 2);
+const PR_34: PrerequisiteEquals = prereq("page_01h_advertising.tx_bias_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_35: PrerequisiteEquals = prereq("page_01h_advertising.output_disable_tx_supported", 80, 1, 155, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_35: PrerequisiteEquals = prereq("page_01h_advertising.tx_bias_current_scaling_factor", 80, 1, 160, 1, false, FieldKind::U2, 3, 2, 2);
 #[rustfmt::skip]
-const PR_36: PrerequisiteEquals = prereq("page_01h_advertising.tx_optical_power_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_36: PrerequisiteEquals = prereq("tx_cdr_supported", 80, 1, 161, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_37: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.gating_results_supported", 80, 19, 129, 1, true, FieldKind::Bool, 5, 1, 1);
+const PR_37: PrerequisiteEquals = prereq("page_01h_advertising.output_disable_tx_supported", 80, 1, 155, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_38: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.bit_error_ratio_results_supported", 80, 19, 130, 1, true, FieldKind::Bool, 0, 1, 1);
+const PR_38: PrerequisiteEquals = prereq("page_01h_advertising.tx_optical_power_mon_supported", 80, 1, 160, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_39: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported", 80, 19, 130, 1, true, FieldKind::Bool, 1, 1, 1);
+const PR_39: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.gating_results_supported", 80, 19, 129, 1, true, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_40: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.host_side_input_snr_measurement_supported", 80, 19, 130, 1, true, FieldKind::Bool, 4, 1, 1);
+const PR_40: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.bit_error_ratio_results_supported", 80, 19, 130, 1, true, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_41: PrerequisiteEquals = prereq("page_01h_advertising.banks_supported", 80, 1, 142, 1, false, FieldKind::U2, 0, 2, 0);
+const PR_41: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.bits_and_errors_counting_supported", 80, 19, 130, 1, true, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_42: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.media_side_input_snr_measurement_supported", 80, 19, 130, 1, true, FieldKind::Bool, 5, 1, 1);
+const PR_42: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.host_side_input_snr_measurement_supported", 80, 19, 130, 1, true, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_43: PrerequisiteEquals = prereq("page_01h_advertising.aux2_mon_observable", 80, 1, 145, 1, false, FieldKind::Bool, 1, 1, 0);
+const PR_43: PrerequisiteEquals = prereq("page_01h_advertising.banks_supported", 80, 1, 142, 1, false, FieldKind::U2, 0, 2, 0);
 #[rustfmt::skip]
-const PR_44: PrerequisiteEquals = prereq("page_01h_advertising.aux3_mon_observable", 80, 1, 145, 1, false, FieldKind::Bool, 2, 1, 0);
+const PR_44: PrerequisiteEquals = prereq("CmisPage13hDiagnosticsControl.media_side_input_snr_measurement_supported", 80, 19, 130, 1, true, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_45: PrerequisiteEquals = prereq("far_end_configuration", 80, 0, 211, 1, false, FieldKind::U5, 0, 5, 27);
+const PR_45: PrerequisiteEquals = prereq("page_01h_advertising.aux2_mon_observable", 80, 1, 145, 1, false, FieldKind::Bool, 1, 1, 0);
 #[rustfmt::skip]
-const PR_46: PrerequisiteEquals = prereq("page_0dh_firmware_management.fixed_bank_supported", 80, 13, 128, 1, false, FieldKind::Bool, 2, 1, 1);
+const PR_46: PrerequisiteEquals = prereq("page_01h_advertising.aux3_mon_observable", 80, 1, 145, 1, false, FieldKind::Bool, 2, 1, 0);
 #[rustfmt::skip]
-const PR_47: PrerequisiteEquals = prereq("page_0dh_firmware_management.bank_a_supported", 80, 13, 128, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_47: PrerequisiteEquals = prereq("far_end_configuration", 80, 0, 211, 1, false, FieldKind::U5, 0, 5, 27);
 #[rustfmt::skip]
-const PR_48: PrerequisiteEquals = prereq("page_0dh_firmware_management.bank_b_supported", 80, 13, 128, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_48: PrerequisiteEquals = prereq("page_0dh_firmware_management.fixed_bank_supported", 80, 13, 128, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_49: PrerequisiteEquals = prereq("page_01h_advertising.banks_supported", 80, 1, 142, 1, false, FieldKind::U2, 0, 2, 3);
+const PR_49: PrerequisiteEquals = prereq("page_0dh_firmware_management.bank_a_supported", 80, 13, 128, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_50: PrerequisiteEquals = prereq("page_01h_advertising.extra_lane_banks_supported", 80, 1, 174, 1, false, FieldKind::U5, 0, 5, 0);
+const PR_50: PrerequisiteEquals = prereq("page_0dh_firmware_management.bank_b_supported", 80, 13, 128, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_51: PrerequisiteEquals = prereq("revision_compliance", 80, 0, 1, 1, false, FieldKind::EnumRef, 0, 8, 9);
+const PR_51: PrerequisiteEquals = prereq("page_01h_advertising.banks_supported", 80, 1, 142, 1, false, FieldKind::U2, 0, 2, 3);
 #[rustfmt::skip]
-const PR_52: PrerequisiteEquals = prereq("page_00h_upper_administrative.option_control_or_flag_support[3]", 80, 0, 194, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_52: PrerequisiteEquals = prereq("page_01h_advertising.extra_lane_banks_supported", 80, 1, 174, 1, false, FieldKind::U5, 0, 5, 0);
 #[rustfmt::skip]
-const PR_53: PrerequisiteEquals = prereq("page_00h_upper_administrative.option_control_or_flag_support[2]", 80, 0, 194, 1, false, FieldKind::Bool, 5, 1, 1);
+const PR_53: PrerequisiteEquals = prereq("revision_compliance", 80, 0, 1, 1, false, FieldKind::EnumRef, 0, 8, 9);
 #[rustfmt::skip]
-const PR_54: PrerequisiteEquals = prereq("page_00h_upper_administrative.option_control_or_flag_support[12]", 80, 0, 195, 1, false, FieldKind::Bool, 3, 1, 1);
+const PR_54: PrerequisiteEquals = prereq("page_00h_upper_administrative.option_control_or_flag_support[3]", 80, 0, 194, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_55: PrerequisiteEquals = prereq("page_00h_upper_administrative.option_control_or_flag_support[14]", 80, 0, 195, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_55: PrerequisiteEquals = prereq("page_00h_upper_administrative.option_control_or_flag_support[2]", 80, 0, 194, 1, false, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_56: PrerequisiteEquals = prereq("power_override", 80, 0, 93, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_56: PrerequisiteEquals = prereq("page_00h_upper_administrative.option_control_or_flag_support[12]", 80, 0, 195, 1, false, FieldKind::Bool, 3, 1, 1);
 #[rustfmt::skip]
-const PR_57: PrerequisiteEquals = prereq("sff8024_identifier", 80, 0, 0, 1, false, FieldKind::EnumRef, 0, 8, 23);
+const PR_57: PrerequisiteEquals = prereq("page_00h_upper_administrative.option_control_or_flag_support[14]", 80, 0, 195, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_58: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 35);
+const PR_58: PrerequisiteEquals = prereq("power_override", 80, 0, 93, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_59: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 7);
+const PR_59: PrerequisiteEquals = prereq("sff8024_identifier", 80, 0, 0, 1, false, FieldKind::EnumRef, 0, 8, 23);
 #[rustfmt::skip]
-const PR_60: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 9);
+const PR_60: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 0);
 #[rustfmt::skip]
-const PR_61: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 10);
+const PR_61: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 1);
 #[rustfmt::skip]
-const PR_62: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 33);
+const PR_62: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 2);
 #[rustfmt::skip]
-const PR_63: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 1);
+const PR_63: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 3);
 #[rustfmt::skip]
-const PR_64: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 6);
+const PR_64: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 4);
 #[rustfmt::skip]
-const PR_65: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 7);
+const PR_65: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 5);
 #[rustfmt::skip]
-const PR_66: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 8);
+const PR_66: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 6);
 #[rustfmt::skip]
-const PR_67: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 9);
+const PR_67: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 7);
 #[rustfmt::skip]
-const PR_68: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 10);
+const PR_68: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 9);
 #[rustfmt::skip]
-const PR_69: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 11);
+const PR_69: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 10);
 #[rustfmt::skip]
-const PR_70: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 12);
+const PR_70: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 11);
 #[rustfmt::skip]
-const PR_71: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 13);
+const PR_71: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 12);
 #[rustfmt::skip]
-const PR_72: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 36);
+const PR_72: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 13);
 #[rustfmt::skip]
-const PR_73: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 37);
+const PR_73: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 14);
 #[rustfmt::skip]
-const PR_74: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 38);
+const PR_74: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 15);
 #[rustfmt::skip]
-const PR_75: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 39);
+const PR_75: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 35);
 #[rustfmt::skip]
-const PR_76: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 40);
+const PR_76: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 33);
 #[rustfmt::skip]
-const PR_77: PrerequisiteEquals = prereq("device_technology", 80, 0, 147, 1, false, FieldKind::U4, 4, 4, 0);
+const PR_77: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 1);
 #[rustfmt::skip]
-const PR_78: PrerequisiteEquals = prereq("page_00h_upper_administrative.rx_power_average", 80, 0, 220, 1, false, FieldKind::Bool, 3, 1, 1);
+const PR_78: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 6);
 #[rustfmt::skip]
-const PR_79: PrerequisiteEquals = prereq("lower_memory.revision_compliance", 80, 0, 1, 1, false, FieldKind::EnumRef, 0, 8, 9);
+const PR_79: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 7);
 #[rustfmt::skip]
-const PR_80: PrerequisiteEquals = prereq("page_00h_upper_administrative.software_reset_implemented", 80, 0, 221, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_80: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 8);
 #[rustfmt::skip]
-const PR_81: PrerequisiteEquals = prereq("page_00h_upper_administrative.voltage_monitoring_implemented", 80, 0, 220, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_81: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 9);
 #[rustfmt::skip]
-const PR_82: PrerequisiteEquals = prereq("page_00h_upper_administrative.temperature_monitoring_implemented", 80, 0, 220, 1, false, FieldKind::Bool, 5, 1, 1);
+const PR_82: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 10);
 #[rustfmt::skip]
-const PR_83: PrerequisiteEquals = prereq("page_00h_upper_administrative.option_control_or_flag_support[11]", 80, 0, 195, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_83: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 11);
 #[rustfmt::skip]
-const PR_84: PrerequisiteEquals = prereq("page_00h_upper_administrative.tx_power_monitoring_implemented", 80, 0, 220, 1, false, FieldKind::Bool, 2, 1, 1);
+const PR_84: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 12);
 #[rustfmt::skip]
-const PR_85: PrerequisiteEquals = prereq("revision_compliance", 80, 0, 1, 1, false, FieldKind::EnumRef, 0, 8, 10);
+const PR_85: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 13);
 #[rustfmt::skip]
-const PR_86: PrerequisiteEquals = prereq("lower_memory.revision_compliance", 80, 0, 1, 1, false, FieldKind::EnumRef, 0, 8, 10);
+const PR_86: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 36);
 #[rustfmt::skip]
-const PR_87: PrerequisiteEquals = prereq("page_a0h_base_memory.address_change_required", 80, 0, 92, 1, false, FieldKind::Bool, 2, 1, 0);
+const PR_87: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 37);
 #[rustfmt::skip]
-const PR_88: PrerequisiteEquals = prereq("page_a0h_base_memory.internally_calibrated", 80, 0, 92, 1, false, FieldKind::Bool, 5, 1, 1);
+const PR_88: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 38);
 #[rustfmt::skip]
-const PR_89: PrerequisiteEquals = prereq("page_a0h_base_memory.externally_calibrated", 80, 0, 92, 1, false, FieldKind::Bool, 4, 1, 0);
+const PR_89: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 39);
 #[rustfmt::skip]
-const PR_90: PrerequisiteEquals = prereq("page_a0h_base_memory.internally_calibrated", 80, 0, 92, 1, false, FieldKind::Bool, 5, 1, 0);
+const PR_90: PrerequisiteEquals = prereq("connector_type", 80, 0, 130, 1, false, FieldKind::EnumRef, 0, 8, 40);
 #[rustfmt::skip]
-const PR_91: PrerequisiteEquals = prereq("page_a0h_base_memory.externally_calibrated", 80, 0, 92, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_91: PrerequisiteEquals = prereq("page_00h_upper_administrative.rx_power_average", 80, 0, 220, 1, false, FieldKind::Bool, 3, 1, 1);
 #[rustfmt::skip]
-const PR_92: PrerequisiteEquals = prereq("transceiver_compliance[55]", 80, 0, 9, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_92: PrerequisiteEquals = prereq("lower_memory.revision_compliance", 80, 0, 1, 1, false, FieldKind::EnumRef, 0, 8, 9);
 #[rustfmt::skip]
-const PR_93: PrerequisiteEquals = prereq("transceiver_compliance[53]", 80, 0, 9, 1, false, FieldKind::Bool, 2, 1, 1);
+const PR_93: PrerequisiteEquals = prereq("page_00h_upper_administrative.software_reset_implemented", 80, 0, 221, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_94: PrerequisiteEquals = prereq("transceiver_compliance[52]", 80, 0, 9, 1, false, FieldKind::Bool, 3, 1, 1);
+const PR_94: PrerequisiteEquals = prereq("page_00h_upper_administrative.voltage_monitoring_implemented", 80, 0, 220, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_95: PrerequisiteEquals = prereq("transceiver_compliance[51]", 80, 0, 9, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_95: PrerequisiteEquals = prereq("page_00h_upper_administrative.temperature_monitoring_implemented", 80, 0, 220, 1, false, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_96: PrerequisiteEquals = prereq("transceiver_compliance[50]", 80, 0, 9, 1, false, FieldKind::Bool, 5, 1, 1);
+const PR_96: PrerequisiteEquals = prereq("page_00h_upper_administrative.option_control_or_flag_support[11]", 80, 0, 195, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_97: PrerequisiteEquals = prereq("transceiver_compliance[49]", 80, 0, 9, 1, false, FieldKind::Bool, 6, 1, 1);
+const PR_97: PrerequisiteEquals = prereq("page_00h_upper_administrative.tx_power_monitoring_implemented", 80, 0, 220, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_98: PrerequisiteEquals = prereq("transceiver_compliance[48]", 80, 0, 9, 1, false, FieldKind::Bool, 7, 1, 1);
+const PR_98: PrerequisiteEquals = prereq("revision_compliance", 80, 0, 1, 1, false, FieldKind::EnumRef, 0, 8, 10);
 #[rustfmt::skip]
-const PR_99: PrerequisiteEquals = prereq("transceiver_compliance[0]", 80, 0, 3, 1, false, FieldKind::Bool, 7, 1, 1);
+const PR_99: PrerequisiteEquals = prereq("lower_memory.revision_compliance", 80, 0, 1, 1, false, FieldKind::EnumRef, 0, 8, 10);
 #[rustfmt::skip]
-const PR_100: PrerequisiteEquals = prereq("transceiver_compliance[1]", 80, 0, 3, 1, false, FieldKind::Bool, 6, 1, 1);
+const PR_100: PrerequisiteEquals = prereq("page_a0h_base_memory.address_change_required", 80, 0, 92, 1, false, FieldKind::Bool, 2, 1, 0);
 #[rustfmt::skip]
-const PR_101: PrerequisiteEquals = prereq("transceiver_compliance[2]", 80, 0, 3, 1, false, FieldKind::Bool, 5, 1, 1);
+const PR_101: PrerequisiteEquals = prereq("page_a0h_base_memory.internally_calibrated", 80, 0, 92, 1, false, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_102: PrerequisiteEquals = prereq("transceiver_compliance[3]", 80, 0, 3, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_102: PrerequisiteEquals = prereq("page_a0h_base_memory.externally_calibrated", 80, 0, 92, 1, false, FieldKind::Bool, 4, 1, 0);
 #[rustfmt::skip]
-const PR_103: PrerequisiteEquals = prereq("transceiver_compliance[4]", 80, 0, 3, 1, false, FieldKind::Bool, 3, 1, 1);
+const PR_103: PrerequisiteEquals = prereq("page_a0h_base_memory.internally_calibrated", 80, 0, 92, 1, false, FieldKind::Bool, 5, 1, 0);
 #[rustfmt::skip]
-const PR_104: PrerequisiteEquals = prereq("transceiver_compliance[5]", 80, 0, 3, 1, false, FieldKind::Bool, 2, 1, 1);
+const PR_104: PrerequisiteEquals = prereq("page_a0h_base_memory.externally_calibrated", 80, 0, 92, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_105: PrerequisiteEquals = prereq("transceiver_compliance[6]", 80, 0, 3, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_105: PrerequisiteEquals = prereq("transceiver_compliance[55]", 80, 0, 9, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_106: PrerequisiteEquals = prereq("transceiver_compliance[7]", 80, 0, 3, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_106: PrerequisiteEquals = prereq("transceiver_compliance[53]", 80, 0, 9, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_107: PrerequisiteEquals = prereq("transceiver_compliance[8]", 80, 0, 4, 1, false, FieldKind::Bool, 7, 1, 1);
+const PR_107: PrerequisiteEquals = prereq("transceiver_compliance[52]", 80, 0, 9, 1, false, FieldKind::Bool, 3, 1, 1);
 #[rustfmt::skip]
-const PR_108: PrerequisiteEquals = prereq("transceiver_compliance[9]", 80, 0, 4, 1, false, FieldKind::Bool, 6, 1, 1);
+const PR_108: PrerequisiteEquals = prereq("transceiver_compliance[51]", 80, 0, 9, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_109: PrerequisiteEquals = prereq("transceiver_compliance[10]", 80, 0, 4, 1, false, FieldKind::Bool, 5, 1, 1);
+const PR_109: PrerequisiteEquals = prereq("transceiver_compliance[50]", 80, 0, 9, 1, false, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_110: PrerequisiteEquals = prereq("transceiver_compliance[13]", 80, 0, 4, 1, false, FieldKind::Bool, 2, 1, 1);
+const PR_110: PrerequisiteEquals = prereq("transceiver_compliance[49]", 80, 0, 9, 1, false, FieldKind::Bool, 6, 1, 1);
 #[rustfmt::skip]
-const PR_111: PrerequisiteEquals = prereq("transceiver_compliance[14]", 80, 0, 4, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_111: PrerequisiteEquals = prereq("transceiver_compliance[48]", 80, 0, 9, 1, false, FieldKind::Bool, 7, 1, 1);
 #[rustfmt::skip]
-const PR_112: PrerequisiteEquals = prereq("transceiver_compliance[15]", 80, 0, 4, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_112: PrerequisiteEquals = prereq("transceiver_compliance[0]", 80, 0, 3, 1, false, FieldKind::Bool, 7, 1, 1);
 #[rustfmt::skip]
-const PR_113: PrerequisiteEquals = prereq("transceiver_compliance[17]", 80, 0, 5, 1, false, FieldKind::Bool, 6, 1, 1);
+const PR_113: PrerequisiteEquals = prereq("transceiver_compliance[1]", 80, 0, 3, 1, false, FieldKind::Bool, 6, 1, 1);
 #[rustfmt::skip]
-const PR_114: PrerequisiteEquals = prereq("transceiver_compliance[18]", 80, 0, 5, 1, false, FieldKind::Bool, 5, 1, 1);
+const PR_114: PrerequisiteEquals = prereq("transceiver_compliance[2]", 80, 0, 3, 1, false, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_115: PrerequisiteEquals = prereq("transceiver_compliance[19]", 80, 0, 5, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_115: PrerequisiteEquals = prereq("transceiver_compliance[3]", 80, 0, 3, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_116: PrerequisiteEquals = prereq("transceiver_compliance[21]", 80, 0, 5, 1, false, FieldKind::Bool, 2, 1, 1);
+const PR_116: PrerequisiteEquals = prereq("transceiver_compliance[4]", 80, 0, 3, 1, false, FieldKind::Bool, 3, 1, 1);
 #[rustfmt::skip]
-const PR_117: PrerequisiteEquals = prereq("transceiver_compliance[22]", 80, 0, 5, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_117: PrerequisiteEquals = prereq("transceiver_compliance[5]", 80, 0, 3, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_118: PrerequisiteEquals = prereq("transceiver_compliance[23]", 80, 0, 5, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_118: PrerequisiteEquals = prereq("transceiver_compliance[6]", 80, 0, 3, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_119: PrerequisiteEquals = prereq("transceiver_compliance[24]", 80, 0, 6, 1, false, FieldKind::Bool, 7, 1, 1);
+const PR_119: PrerequisiteEquals = prereq("transceiver_compliance[7]", 80, 0, 3, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_120: PrerequisiteEquals = prereq("transceiver_compliance[25]", 80, 0, 6, 1, false, FieldKind::Bool, 6, 1, 1);
+const PR_120: PrerequisiteEquals = prereq("transceiver_compliance[8]", 80, 0, 4, 1, false, FieldKind::Bool, 7, 1, 1);
 #[rustfmt::skip]
-const PR_121: PrerequisiteEquals = prereq("transceiver_compliance[26]", 80, 0, 6, 1, false, FieldKind::Bool, 5, 1, 1);
+const PR_121: PrerequisiteEquals = prereq("transceiver_compliance[9]", 80, 0, 4, 1, false, FieldKind::Bool, 6, 1, 1);
 #[rustfmt::skip]
-const PR_122: PrerequisiteEquals = prereq("transceiver_compliance[27]", 80, 0, 6, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_122: PrerequisiteEquals = prereq("transceiver_compliance[10]", 80, 0, 4, 1, false, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_123: PrerequisiteEquals = prereq("transceiver_compliance[28]", 80, 0, 6, 1, false, FieldKind::Bool, 3, 1, 1);
+const PR_123: PrerequisiteEquals = prereq("transceiver_compliance[13]", 80, 0, 4, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_124: PrerequisiteEquals = prereq("transceiver_compliance[29]", 80, 0, 6, 1, false, FieldKind::Bool, 2, 1, 1);
+const PR_124: PrerequisiteEquals = prereq("transceiver_compliance[14]", 80, 0, 4, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_125: PrerequisiteEquals = prereq("transceiver_compliance[30]", 80, 0, 6, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_125: PrerequisiteEquals = prereq("transceiver_compliance[15]", 80, 0, 4, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_126: PrerequisiteEquals = prereq("transceiver_compliance[31]", 80, 0, 6, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_126: PrerequisiteEquals = prereq("transceiver_compliance[17]", 80, 0, 5, 1, false, FieldKind::Bool, 6, 1, 1);
 #[rustfmt::skip]
-const PR_127: PrerequisiteEquals = prereq("transceiver_compliance[37]", 80, 0, 7, 1, false, FieldKind::Bool, 2, 1, 1);
+const PR_127: PrerequisiteEquals = prereq("transceiver_compliance[18]", 80, 0, 5, 1, false, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_128: PrerequisiteEquals = prereq("transceiver_compliance[38]", 80, 0, 7, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_128: PrerequisiteEquals = prereq("transceiver_compliance[19]", 80, 0, 5, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_129: PrerequisiteEquals = prereq("transceiver_compliance[39]", 80, 0, 7, 1, false, FieldKind::Bool, 0, 1, 1);
+const PR_129: PrerequisiteEquals = prereq("transceiver_compliance[21]", 80, 0, 5, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_130: PrerequisiteEquals = prereq("transceiver_compliance[40]", 80, 0, 8, 1, false, FieldKind::Bool, 7, 1, 1);
+const PR_130: PrerequisiteEquals = prereq("transceiver_compliance[22]", 80, 0, 5, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_131: PrerequisiteEquals = prereq("transceiver_compliance[41]", 80, 0, 8, 1, false, FieldKind::Bool, 6, 1, 1);
+const PR_131: PrerequisiteEquals = prereq("transceiver_compliance[23]", 80, 0, 5, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_132: PrerequisiteEquals = prereq("transceiver_compliance[42]", 80, 0, 8, 1, false, FieldKind::Bool, 5, 1, 1);
+const PR_132: PrerequisiteEquals = prereq("transceiver_compliance[24]", 80, 0, 6, 1, false, FieldKind::Bool, 7, 1, 1);
 #[rustfmt::skip]
-const PR_133: PrerequisiteEquals = prereq("transceiver_compliance[43]", 80, 0, 8, 1, false, FieldKind::Bool, 4, 1, 1);
+const PR_133: PrerequisiteEquals = prereq("transceiver_compliance[25]", 80, 0, 6, 1, false, FieldKind::Bool, 6, 1, 1);
 #[rustfmt::skip]
-const PR_134: PrerequisiteEquals = prereq("transceiver_compliance[44]", 80, 0, 8, 1, false, FieldKind::Bool, 3, 1, 1);
+const PR_134: PrerequisiteEquals = prereq("transceiver_compliance[26]", 80, 0, 6, 1, false, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_135: PrerequisiteEquals = prereq("transceiver_compliance[45]", 80, 0, 8, 1, false, FieldKind::Bool, 2, 1, 1);
+const PR_135: PrerequisiteEquals = prereq("transceiver_compliance[27]", 80, 0, 6, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_136: PrerequisiteEquals = prereq("transceiver_compliance[62]", 80, 0, 10, 1, false, FieldKind::Bool, 1, 1, 1);
+const PR_136: PrerequisiteEquals = prereq("transceiver_compliance[28]", 80, 0, 6, 1, false, FieldKind::Bool, 3, 1, 1);
 #[rustfmt::skip]
-const PR_137: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 1);
+const PR_137: PrerequisiteEquals = prereq("transceiver_compliance[29]", 80, 0, 6, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_138: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 2);
+const PR_138: PrerequisiteEquals = prereq("transceiver_compliance[30]", 80, 0, 6, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_139: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 3);
+const PR_139: PrerequisiteEquals = prereq("transceiver_compliance[31]", 80, 0, 6, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_140: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 4);
+const PR_140: PrerequisiteEquals = prereq("transceiver_compliance[37]", 80, 0, 7, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_141: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 5);
+const PR_141: PrerequisiteEquals = prereq("transceiver_compliance[38]", 80, 0, 7, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_142: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 6);
+const PR_142: PrerequisiteEquals = prereq("transceiver_compliance[39]", 80, 0, 7, 1, false, FieldKind::Bool, 0, 1, 1);
 #[rustfmt::skip]
-const PR_143: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 7);
+const PR_143: PrerequisiteEquals = prereq("transceiver_compliance[40]", 80, 0, 8, 1, false, FieldKind::Bool, 7, 1, 1);
 #[rustfmt::skip]
-const PR_144: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 8);
+const PR_144: PrerequisiteEquals = prereq("transceiver_compliance[41]", 80, 0, 8, 1, false, FieldKind::Bool, 6, 1, 1);
 #[rustfmt::skip]
-const PR_145: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 11);
+const PR_145: PrerequisiteEquals = prereq("transceiver_compliance[42]", 80, 0, 8, 1, false, FieldKind::Bool, 5, 1, 1);
 #[rustfmt::skip]
-const PR_146: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 12);
+const PR_146: PrerequisiteEquals = prereq("transceiver_compliance[43]", 80, 0, 8, 1, false, FieldKind::Bool, 4, 1, 1);
 #[rustfmt::skip]
-const PR_147: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 13);
+const PR_147: PrerequisiteEquals = prereq("transceiver_compliance[44]", 80, 0, 8, 1, false, FieldKind::Bool, 3, 1, 1);
 #[rustfmt::skip]
-const PR_148: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 22);
+const PR_148: PrerequisiteEquals = prereq("transceiver_compliance[45]", 80, 0, 8, 1, false, FieldKind::Bool, 2, 1, 1);
 #[rustfmt::skip]
-const PR_149: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 23);
+const PR_149: PrerequisiteEquals = prereq("transceiver_compliance[62]", 80, 0, 10, 1, false, FieldKind::Bool, 1, 1, 1);
 #[rustfmt::skip]
-const PR_150: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 24);
+const PR_150: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 1);
 #[rustfmt::skip]
-const PR_151: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 25);
+const PR_151: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 2);
 #[rustfmt::skip]
-const PR_152: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 28);
+const PR_152: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 3);
 #[rustfmt::skip]
-const PR_153: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 29);
+const PR_153: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 4);
 #[rustfmt::skip]
-const PR_154: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 30);
+const PR_154: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 5);
 #[rustfmt::skip]
-const PR_155: PrerequisiteEquals = prereq("transceiver_compliance[0]", 80, 0, 3, 1, false, FieldKind::Bool, 7, 1, 0);
+const PR_155: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 6);
 #[rustfmt::skip]
-const PR_156: PrerequisiteEquals = prereq("transceiver_compliance[1]", 80, 0, 3, 1, false, FieldKind::Bool, 6, 1, 0);
+const PR_156: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 7);
 #[rustfmt::skip]
-const PR_157: PrerequisiteEquals = prereq("transceiver_compliance[2]", 80, 0, 3, 1, false, FieldKind::Bool, 5, 1, 0);
+const PR_157: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 8);
 #[rustfmt::skip]
-const PR_158: PrerequisiteEquals = prereq("transceiver_compliance[3]", 80, 0, 3, 1, false, FieldKind::Bool, 4, 1, 0);
+const PR_158: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 11);
 #[rustfmt::skip]
-const PR_159: PrerequisiteEquals = prereq("transceiver_compliance[4]", 80, 0, 3, 1, false, FieldKind::Bool, 3, 1, 0);
+const PR_159: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 12);
 #[rustfmt::skip]
-const PR_160: PrerequisiteEquals = prereq("transceiver_compliance[5]", 80, 0, 3, 1, false, FieldKind::Bool, 2, 1, 0);
+const PR_160: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 13);
 #[rustfmt::skip]
-const PR_161: PrerequisiteEquals = prereq("transceiver_compliance[8]", 80, 0, 4, 1, false, FieldKind::Bool, 7, 1, 0);
+const PR_161: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 22);
 #[rustfmt::skip]
-const PR_162: PrerequisiteEquals = prereq("transceiver_compliance[9]", 80, 0, 4, 1, false, FieldKind::Bool, 6, 1, 0);
+const PR_162: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 23);
 #[rustfmt::skip]
-const PR_163: PrerequisiteEquals = prereq("transceiver_compliance[10]", 80, 0, 4, 1, false, FieldKind::Bool, 5, 1, 0);
+const PR_163: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 24);
 #[rustfmt::skip]
-const PR_164: PrerequisiteEquals = prereq("transceiver_compliance[13]", 80, 0, 4, 1, false, FieldKind::Bool, 2, 1, 0);
+const PR_164: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 25);
 #[rustfmt::skip]
-const PR_165: PrerequisiteEquals = prereq("transceiver_compliance[14]", 80, 0, 4, 1, false, FieldKind::Bool, 1, 1, 0);
+const PR_165: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 28);
 #[rustfmt::skip]
-const PR_166: PrerequisiteEquals = prereq("transceiver_compliance[15]", 80, 0, 4, 1, false, FieldKind::Bool, 0, 1, 0);
+const PR_166: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 29);
 #[rustfmt::skip]
-const PR_167: PrerequisiteEquals = prereq("transceiver_compliance[17]", 80, 0, 5, 1, false, FieldKind::Bool, 6, 1, 0);
+const PR_167: PrerequisiteEquals = prereq("extended_specification_compliance", 80, 0, 36, 1, false, FieldKind::EnumRef, 0, 8, 30);
 #[rustfmt::skip]
-const PR_168: PrerequisiteEquals = prereq("transceiver_compliance[18]", 80, 0, 5, 1, false, FieldKind::Bool, 5, 1, 0);
+const PR_168: PrerequisiteEquals = prereq("transceiver_compliance[0]", 80, 0, 3, 1, false, FieldKind::Bool, 7, 1, 0);
 #[rustfmt::skip]
-const PR_169: PrerequisiteEquals = prereq("transceiver_compliance[19]", 80, 0, 5, 1, false, FieldKind::Bool, 4, 1, 0);
+const PR_169: PrerequisiteEquals = prereq("transceiver_compliance[1]", 80, 0, 3, 1, false, FieldKind::Bool, 6, 1, 0);
 #[rustfmt::skip]
-const PR_170: PrerequisiteEquals = prereq("transceiver_compliance[21]", 80, 0, 5, 1, false, FieldKind::Bool, 2, 1, 0);
+const PR_170: PrerequisiteEquals = prereq("transceiver_compliance[2]", 80, 0, 3, 1, false, FieldKind::Bool, 5, 1, 0);
 #[rustfmt::skip]
-const PR_171: PrerequisiteEquals = prereq("transceiver_compliance[22]", 80, 0, 5, 1, false, FieldKind::Bool, 1, 1, 0);
+const PR_171: PrerequisiteEquals = prereq("transceiver_compliance[3]", 80, 0, 3, 1, false, FieldKind::Bool, 4, 1, 0);
 #[rustfmt::skip]
-const PR_172: PrerequisiteEquals = prereq("transceiver_compliance[23]", 80, 0, 5, 1, false, FieldKind::Bool, 0, 1, 0);
+const PR_172: PrerequisiteEquals = prereq("transceiver_compliance[4]", 80, 0, 3, 1, false, FieldKind::Bool, 3, 1, 0);
 #[rustfmt::skip]
-const PR_173: PrerequisiteEquals = prereq("transceiver_compliance[24]", 80, 0, 6, 1, false, FieldKind::Bool, 7, 1, 0);
+const PR_173: PrerequisiteEquals = prereq("transceiver_compliance[5]", 80, 0, 3, 1, false, FieldKind::Bool, 2, 1, 0);
 #[rustfmt::skip]
-const PR_174: PrerequisiteEquals = prereq("transceiver_compliance[25]", 80, 0, 6, 1, false, FieldKind::Bool, 6, 1, 0);
+const PR_174: PrerequisiteEquals = prereq("transceiver_compliance[8]", 80, 0, 4, 1, false, FieldKind::Bool, 7, 1, 0);
 #[rustfmt::skip]
-const PR_175: PrerequisiteEquals = prereq("transceiver_compliance[26]", 80, 0, 6, 1, false, FieldKind::Bool, 5, 1, 0);
+const PR_175: PrerequisiteEquals = prereq("transceiver_compliance[9]", 80, 0, 4, 1, false, FieldKind::Bool, 6, 1, 0);
 #[rustfmt::skip]
-const PR_176: PrerequisiteEquals = prereq("transceiver_compliance[27]", 80, 0, 6, 1, false, FieldKind::Bool, 4, 1, 0);
+const PR_176: PrerequisiteEquals = prereq("transceiver_compliance[10]", 80, 0, 4, 1, false, FieldKind::Bool, 5, 1, 0);
 #[rustfmt::skip]
-const PR_177: PrerequisiteEquals = prereq("transceiver_compliance[30]", 80, 0, 6, 1, false, FieldKind::Bool, 1, 1, 0);
+const PR_177: PrerequisiteEquals = prereq("transceiver_compliance[13]", 80, 0, 4, 1, false, FieldKind::Bool, 2, 1, 0);
 #[rustfmt::skip]
-const PR_178: PrerequisiteEquals = prereq("transceiver_compliance[31]", 80, 0, 6, 1, false, FieldKind::Bool, 0, 1, 0);
+const PR_178: PrerequisiteEquals = prereq("transceiver_compliance[14]", 80, 0, 4, 1, false, FieldKind::Bool, 1, 1, 0);
 #[rustfmt::skip]
-const PR_179: PrerequisiteEquals = prereq("transceiver_compliance[37]", 80, 0, 7, 1, false, FieldKind::Bool, 2, 1, 0);
+const PR_179: PrerequisiteEquals = prereq("transceiver_compliance[15]", 80, 0, 4, 1, false, FieldKind::Bool, 0, 1, 0);
 #[rustfmt::skip]
-const PR_180: PrerequisiteEquals = prereq("transceiver_compliance[38]", 80, 0, 7, 1, false, FieldKind::Bool, 1, 1, 0);
+const PR_180: PrerequisiteEquals = prereq("transceiver_compliance[17]", 80, 0, 5, 1, false, FieldKind::Bool, 6, 1, 0);
 #[rustfmt::skip]
-const PR_181: PrerequisiteEquals = prereq("transceiver_compliance[41]", 80, 0, 8, 1, false, FieldKind::Bool, 6, 1, 0);
+const PR_181: PrerequisiteEquals = prereq("transceiver_compliance[18]", 80, 0, 5, 1, false, FieldKind::Bool, 5, 1, 0);
 #[rustfmt::skip]
-const PR_182: PrerequisiteEquals = prereq("transceiver_compliance[42]", 80, 0, 8, 1, false, FieldKind::Bool, 5, 1, 0);
+const PR_182: PrerequisiteEquals = prereq("transceiver_compliance[19]", 80, 0, 5, 1, false, FieldKind::Bool, 4, 1, 0);
 #[rustfmt::skip]
-const PR_183: PrerequisiteEquals = prereq("transceiver_compliance[43]", 80, 0, 8, 1, false, FieldKind::Bool, 4, 1, 0);
+const PR_183: PrerequisiteEquals = prereq("transceiver_compliance[21]", 80, 0, 5, 1, false, FieldKind::Bool, 2, 1, 0);
 #[rustfmt::skip]
-const PR_184: PrerequisiteEquals = prereq("transceiver_compliance[52]", 80, 0, 9, 1, false, FieldKind::Bool, 3, 1, 0);
+const PR_184: PrerequisiteEquals = prereq("transceiver_compliance[22]", 80, 0, 5, 1, false, FieldKind::Bool, 1, 1, 0);
 #[rustfmt::skip]
-const PR_185: PrerequisiteEquals = prereq("transceiver_compliance[53]", 80, 0, 9, 1, false, FieldKind::Bool, 2, 1, 0);
+const PR_185: PrerequisiteEquals = prereq("transceiver_compliance[23]", 80, 0, 5, 1, false, FieldKind::Bool, 0, 1, 0);
 #[rustfmt::skip]
-const PR_186: PrerequisiteEquals = prereq("transceiver_compliance[55]", 80, 0, 9, 1, false, FieldKind::Bool, 0, 1, 0);
+const PR_186: PrerequisiteEquals = prereq("transceiver_compliance[24]", 80, 0, 6, 1, false, FieldKind::Bool, 7, 1, 0);
 #[rustfmt::skip]
-const PR_187: PrerequisiteEquals = prereq("transceiver_compliance[7]", 80, 0, 3, 1, false, FieldKind::Bool, 0, 1, 0);
+const PR_187: PrerequisiteEquals = prereq("transceiver_compliance[25]", 80, 0, 6, 1, false, FieldKind::Bool, 6, 1, 0);
 #[rustfmt::skip]
-const PR_188: PrerequisiteEquals = prereq("transceiver_compliance[45]", 80, 0, 8, 1, false, FieldKind::Bool, 2, 1, 0);
+const PR_188: PrerequisiteEquals = prereq("transceiver_compliance[26]", 80, 0, 6, 1, false, FieldKind::Bool, 5, 1, 0);
 #[rustfmt::skip]
-const PR_189: PrerequisiteEquals = prereq("transceiver_compliance[62]", 80, 0, 10, 1, false, FieldKind::Bool, 1, 1, 0);
+const PR_189: PrerequisiteEquals = prereq("transceiver_compliance[27]", 80, 0, 6, 1, false, FieldKind::Bool, 4, 1, 0);
 #[rustfmt::skip]
-const PR_190: PrerequisiteEquals = prereq("connector_type", 80, 0, 2, 1, false, FieldKind::EnumRef, 0, 8, 33);
+const PR_190: PrerequisiteEquals = prereq("transceiver_compliance[30]", 80, 0, 6, 1, false, FieldKind::Bool, 1, 1, 0);
 #[rustfmt::skip]
-const PR_191: PrerequisiteEquals = prereq("transceiver_compliance[6]", 80, 0, 3, 1, false, FieldKind::Bool, 1, 1, 0);
+const PR_191: PrerequisiteEquals = prereq("transceiver_compliance[31]", 80, 0, 6, 1, false, FieldKind::Bool, 0, 1, 0);
 #[rustfmt::skip]
-const PR_192: PrerequisiteEquals = prereq("transceiver_compliance[44]", 80, 0, 8, 1, false, FieldKind::Bool, 3, 1, 0);
+const PR_192: PrerequisiteEquals = prereq("transceiver_compliance[37]", 80, 0, 7, 1, false, FieldKind::Bool, 2, 1, 0);
 #[rustfmt::skip]
-const PR_193: PrerequisiteEquals = prereq("transceiver_compliance[28]", 80, 0, 6, 1, false, FieldKind::Bool, 3, 1, 0);
+const PR_193: PrerequisiteEquals = prereq("transceiver_compliance[38]", 80, 0, 7, 1, false, FieldKind::Bool, 1, 1, 0);
 #[rustfmt::skip]
-const PR_194: PrerequisiteEquals = prereq("transceiver_compliance[29]", 80, 0, 6, 1, false, FieldKind::Bool, 2, 1, 0);
+const PR_194: PrerequisiteEquals = prereq("transceiver_compliance[41]", 80, 0, 8, 1, false, FieldKind::Bool, 6, 1, 0);
 #[rustfmt::skip]
-const PR_195: PrerequisiteEquals = prereq("transceiver_compliance[39]", 80, 0, 7, 1, false, FieldKind::Bool, 0, 1, 0);
+const PR_195: PrerequisiteEquals = prereq("transceiver_compliance[42]", 80, 0, 8, 1, false, FieldKind::Bool, 5, 1, 0);
 #[rustfmt::skip]
-const PR_196: PrerequisiteEquals = prereq("transceiver_compliance[40]", 80, 0, 8, 1, false, FieldKind::Bool, 7, 1, 0);
+const PR_196: PrerequisiteEquals = prereq("transceiver_compliance[43]", 80, 0, 8, 1, false, FieldKind::Bool, 4, 1, 0);
 #[rustfmt::skip]
-const PR_197: PrerequisiteEquals = prereq("transceiver_compliance[48]", 80, 0, 9, 1, false, FieldKind::Bool, 7, 1, 0);
+const PR_197: PrerequisiteEquals = prereq("transceiver_compliance[52]", 80, 0, 9, 1, false, FieldKind::Bool, 3, 1, 0);
 #[rustfmt::skip]
-const PR_198: PrerequisiteEquals = prereq("transceiver_compliance[49]", 80, 0, 9, 1, false, FieldKind::Bool, 6, 1, 0);
+const PR_198: PrerequisiteEquals = prereq("transceiver_compliance[53]", 80, 0, 9, 1, false, FieldKind::Bool, 2, 1, 0);
 #[rustfmt::skip]
-const PR_199: PrerequisiteEquals = prereq("transceiver_compliance[50]", 80, 0, 9, 1, false, FieldKind::Bool, 5, 1, 0);
+const PR_199: PrerequisiteEquals = prereq("transceiver_compliance[55]", 80, 0, 9, 1, false, FieldKind::Bool, 0, 1, 0);
 #[rustfmt::skip]
-const PR_200: PrerequisiteEquals = prereq("transceiver_compliance[51]", 80, 0, 9, 1, false, FieldKind::Bool, 4, 1, 0);
+const PR_200: PrerequisiteEquals = prereq("transceiver_compliance[7]", 80, 0, 3, 1, false, FieldKind::Bool, 0, 1, 0);
 #[rustfmt::skip]
-const PR_201: PrerequisiteEquals = prereq("connector_type", 80, 0, 2, 1, false, FieldKind::EnumRef, 0, 8, 32);
+const PR_201: PrerequisiteEquals = prereq("transceiver_compliance[45]", 80, 0, 8, 1, false, FieldKind::Bool, 2, 1, 0);
 #[rustfmt::skip]
-const PR_202: PrerequisiteEquals = prereq("connector_type", 80, 0, 2, 1, false, FieldKind::EnumRef, 0, 8, 34);
+const PR_202: PrerequisiteEquals = prereq("transceiver_compliance[62]", 80, 0, 10, 1, false, FieldKind::Bool, 1, 1, 0);
 #[rustfmt::skip]
-const PR_203: PrerequisiteEquals = prereq("page_a0h_base_memory.options[1]", 80, 0, 64, 1, false, FieldKind::Bool, 6, 1, 1);
+const PR_203: PrerequisiteEquals = prereq("connector_type", 80, 0, 2, 1, false, FieldKind::EnumRef, 0, 8, 33);
+#[rustfmt::skip]
+const PR_204: PrerequisiteEquals = prereq("transceiver_compliance[6]", 80, 0, 3, 1, false, FieldKind::Bool, 1, 1, 0);
+#[rustfmt::skip]
+const PR_205: PrerequisiteEquals = prereq("transceiver_compliance[44]", 80, 0, 8, 1, false, FieldKind::Bool, 3, 1, 0);
+#[rustfmt::skip]
+const PR_206: PrerequisiteEquals = prereq("transceiver_compliance[28]", 80, 0, 6, 1, false, FieldKind::Bool, 3, 1, 0);
+#[rustfmt::skip]
+const PR_207: PrerequisiteEquals = prereq("transceiver_compliance[29]", 80, 0, 6, 1, false, FieldKind::Bool, 2, 1, 0);
+#[rustfmt::skip]
+const PR_208: PrerequisiteEquals = prereq("transceiver_compliance[39]", 80, 0, 7, 1, false, FieldKind::Bool, 0, 1, 0);
+#[rustfmt::skip]
+const PR_209: PrerequisiteEquals = prereq("transceiver_compliance[40]", 80, 0, 8, 1, false, FieldKind::Bool, 7, 1, 0);
+#[rustfmt::skip]
+const PR_210: PrerequisiteEquals = prereq("transceiver_compliance[48]", 80, 0, 9, 1, false, FieldKind::Bool, 7, 1, 0);
+#[rustfmt::skip]
+const PR_211: PrerequisiteEquals = prereq("transceiver_compliance[49]", 80, 0, 9, 1, false, FieldKind::Bool, 6, 1, 0);
+#[rustfmt::skip]
+const PR_212: PrerequisiteEquals = prereq("transceiver_compliance[50]", 80, 0, 9, 1, false, FieldKind::Bool, 5, 1, 0);
+#[rustfmt::skip]
+const PR_213: PrerequisiteEquals = prereq("transceiver_compliance[51]", 80, 0, 9, 1, false, FieldKind::Bool, 4, 1, 0);
+#[rustfmt::skip]
+const PR_214: PrerequisiteEquals = prereq("connector_type", 80, 0, 2, 1, false, FieldKind::EnumRef, 0, 8, 32);
+#[rustfmt::skip]
+const PR_215: PrerequisiteEquals = prereq("connector_type", 80, 0, 2, 1, false, FieldKind::EnumRef, 0, 8, 34);
+#[rustfmt::skip]
+const PR_216: PrerequisiteEquals = prereq("page_a0h_base_memory.options[1]", 80, 0, 64, 1, false, FieldKind::Bool, 6, 1, 1);
 
 const PRESENCE_0: FieldPresence = FieldPresence::Unconditional;
 const PRESENCE_1: FieldPresence =
@@ -699,62 +727,66 @@ const PRESENCE_13: FieldPresence = FieldPresence::All(&[
     ]),
 ]);
 const PRESENCE_14: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_29), FieldPresence::Equals(PR_30)]);
-const PRESENCE_15: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PR_0),
-    FieldPresence::Equals(PR_29),
-    FieldPresence::Equals(PR_30),
-]);
-const PRESENCE_16: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_29)]);
+const PRESENCE_15: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_30), FieldPresence::Equals(PR_31)]);
+const PRESENCE_16: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PR_0),
+    FieldPresence::Equals(PR_30),
+    FieldPresence::Equals(PR_31),
+]);
 const PRESENCE_17: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_31)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_30)]);
 const PRESENCE_18: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_32)]);
 const PRESENCE_19: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_33)]);
-const PRESENCE_20: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PR_33),
-    FieldPresence::Compare {
-        prerequisite: PR_34,
-        op: openxcvr_core::field_catalog::CompareOp::Le,
-    },
-]);
+const PRESENCE_20: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_34)]);
 const PRESENCE_21: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PR_0),
-    FieldPresence::Equals(PR_33),
+    FieldPresence::Equals(PR_34),
     FieldPresence::Compare {
-        prerequisite: PR_34,
+        prerequisite: PR_35,
         op: openxcvr_core::field_catalog::CompareOp::Le,
     },
 ]);
-const PRESENCE_22: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_35)]);
-const PRESENCE_23: FieldPresence = FieldPresence::Equals(PR_36);
-const PRESENCE_24: FieldPresence =
+const PRESENCE_22: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PR_0),
+    FieldPresence::Equals(PR_34),
+    FieldPresence::Compare {
+        prerequisite: PR_35,
+        op: openxcvr_core::field_catalog::CompareOp::Le,
+    },
+]);
+const PRESENCE_23: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_36)]);
-const PRESENCE_25: FieldPresence = FieldPresence::All(&[
+const PRESENCE_24: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_37)]);
+const PRESENCE_25: FieldPresence = FieldPresence::Equals(PR_38);
+const PRESENCE_26: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_38)]);
+const PRESENCE_27: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Any(&[FieldPresence::Equals(PR_14), FieldPresence::Equals(PR_28)]),
 ]);
-const PRESENCE_26: FieldPresence = FieldPresence::Equals(PR_37);
-const PRESENCE_27: FieldPresence = FieldPresence::Equals(PR_38);
 const PRESENCE_28: FieldPresence = FieldPresence::Equals(PR_39);
 const PRESENCE_29: FieldPresence = FieldPresence::Equals(PR_40);
-const PRESENCE_30: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_41)]);
+const PRESENCE_30: FieldPresence = FieldPresence::Equals(PR_41);
 const PRESENCE_31: FieldPresence = FieldPresence::Equals(PR_42);
-const PRESENCE_32: FieldPresence = FieldPresence::All(&[
+const PRESENCE_32: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_43)]);
+const PRESENCE_33: FieldPresence = FieldPresence::Equals(PR_44);
+const PRESENCE_34: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Equals(PR_2),
-    FieldPresence::Equals(PR_43),
+    FieldPresence::Equals(PR_45),
 ]);
-const PRESENCE_33: FieldPresence = FieldPresence::All(&[
+const PRESENCE_35: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Equals(PR_3),
-    FieldPresence::Equals(PR_44),
+    FieldPresence::Equals(PR_46),
 ]);
-const PRESENCE_34: FieldPresence = FieldPresence::All(&[
+const PRESENCE_36: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[FieldPresence::Equals(PR_10), FieldPresence::Equals(PR_11)]),
     FieldPresence::All(&[
         FieldPresence::Compare {
@@ -762,264 +794,266 @@ const PRESENCE_34: FieldPresence = FieldPresence::All(&[
             op: openxcvr_core::field_catalog::CompareOp::Ge,
         },
         FieldPresence::Compare {
-            prerequisite: PR_45,
+            prerequisite: PR_47,
             op: openxcvr_core::field_catalog::CompareOp::Le,
         },
     ]),
 ]);
-const PRESENCE_35: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_46)]);
-const PRESENCE_36: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_47)]);
 const PRESENCE_37: FieldPresence =
     FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_48)]);
-const PRESENCE_38: FieldPresence = FieldPresence::All(&[
+const PRESENCE_38: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_49)]);
+const PRESENCE_39: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_0), FieldPresence::Equals(PR_50)]);
+const PRESENCE_40: FieldPresence = FieldPresence::All(&[
     FieldPresence::Equals(PR_0),
     FieldPresence::Any(&[
-        FieldPresence::Equals(PR_41),
-        FieldPresence::All(&[FieldPresence::Equals(PR_49), FieldPresence::Equals(PR_50)]),
+        FieldPresence::Equals(PR_43),
+        FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_52)]),
     ]),
 ]);
-const PRESENCE_39: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_52)]);
-const PRESENCE_40: FieldPresence = FieldPresence::Equals(PR_51);
 const PRESENCE_41: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_53)]);
-const PRESENCE_42: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_54)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_53), FieldPresence::Equals(PR_54)]);
+const PRESENCE_42: FieldPresence = FieldPresence::Equals(PR_53);
 const PRESENCE_43: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_55)]);
-const PRESENCE_44: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PR_51),
-    FieldPresence::Any(&[FieldPresence::Equals(PR_56), FieldPresence::Equals(PR_57)]),
+    FieldPresence::All(&[FieldPresence::Equals(PR_53), FieldPresence::Equals(PR_55)]);
+const PRESENCE_44: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_53), FieldPresence::Equals(PR_56)]);
+const PRESENCE_45: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_53), FieldPresence::Equals(PR_57)]);
+const PRESENCE_46: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PR_53),
+    FieldPresence::Any(&[FieldPresence::Equals(PR_58), FieldPresence::Equals(PR_59)]),
 ]);
-const PRESENCE_45: FieldPresence = FieldPresence::Any(&[
+const PRESENCE_47: FieldPresence = FieldPresence::Equals(PR_60);
+const PRESENCE_48: FieldPresence = FieldPresence::Equals(PR_61);
+const PRESENCE_49: FieldPresence = FieldPresence::Equals(PR_62);
+const PRESENCE_50: FieldPresence = FieldPresence::Equals(PR_63);
+const PRESENCE_51: FieldPresence = FieldPresence::Equals(PR_64);
+const PRESENCE_52: FieldPresence = FieldPresence::Equals(PR_65);
+const PRESENCE_53: FieldPresence = FieldPresence::Equals(PR_66);
+const PRESENCE_54: FieldPresence = FieldPresence::Equals(PR_67);
+const PRESENCE_55: FieldPresence = FieldPresence::Equals(PR_68);
+const PRESENCE_56: FieldPresence = FieldPresence::Equals(PR_69);
+const PRESENCE_57: FieldPresence = FieldPresence::Equals(PR_70);
+const PRESENCE_58: FieldPresence = FieldPresence::Equals(PR_71);
+const PRESENCE_59: FieldPresence = FieldPresence::Equals(PR_72);
+const PRESENCE_60: FieldPresence = FieldPresence::Equals(PR_73);
+const PRESENCE_61: FieldPresence = FieldPresence::Equals(PR_74);
+const PRESENCE_62: FieldPresence = FieldPresence::Any(&[
     FieldPresence::All(&[
-        FieldPresence::Equals(PR_58),
+        FieldPresence::Equals(PR_75),
         FieldPresence::Any(&[
             FieldPresence::Compare {
-                prerequisite: PR_59,
+                prerequisite: PR_67,
                 op: openxcvr_core::field_catalog::CompareOp::Le,
             },
-            FieldPresence::Equals(PR_60),
+            FieldPresence::Equals(PR_68),
             FieldPresence::Compare {
-                prerequisite: PR_61,
+                prerequisite: PR_69,
                 op: openxcvr_core::field_catalog::CompareOp::Ge,
             },
         ]),
     ]),
     FieldPresence::All(&[
-        FieldPresence::Equals(PR_62),
+        FieldPresence::Equals(PR_76),
         FieldPresence::Compare {
-            prerequisite: PR_61,
+            prerequisite: PR_69,
             op: openxcvr_core::field_catalog::CompareOp::Ge,
         },
     ]),
 ]);
-const PRESENCE_46: FieldPresence = FieldPresence::All(&[
+const PRESENCE_63: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
-        FieldPresence::Equals(PR_63),
-        FieldPresence::Equals(PR_64),
-        FieldPresence::Equals(PR_65),
-        FieldPresence::Equals(PR_66),
-        FieldPresence::Equals(PR_67),
-        FieldPresence::Equals(PR_68),
-        FieldPresence::Equals(PR_69),
-        FieldPresence::Equals(PR_70),
-        FieldPresence::Equals(PR_71),
-        FieldPresence::Equals(PR_72),
-        FieldPresence::Equals(PR_73),
-        FieldPresence::Equals(PR_74),
-        FieldPresence::Equals(PR_75),
-        FieldPresence::Equals(PR_76),
+        FieldPresence::Equals(PR_77),
+        FieldPresence::Equals(PR_78),
+        FieldPresence::Equals(PR_79),
+        FieldPresence::Equals(PR_80),
+        FieldPresence::Equals(PR_81),
+        FieldPresence::Equals(PR_82),
+        FieldPresence::Equals(PR_83),
+        FieldPresence::Equals(PR_84),
+        FieldPresence::Equals(PR_85),
+        FieldPresence::Equals(PR_86),
+        FieldPresence::Equals(PR_87),
+        FieldPresence::Equals(PR_88),
+        FieldPresence::Equals(PR_89),
+        FieldPresence::Equals(PR_90),
     ]),
     FieldPresence::Any(&[
         FieldPresence::Compare {
-            prerequisite: PR_59,
+            prerequisite: PR_67,
             op: openxcvr_core::field_catalog::CompareOp::Le,
         },
-        FieldPresence::Equals(PR_60),
-    ]),
-]);
-const PRESENCE_47: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Any(&[
-        FieldPresence::Equals(PR_63),
-        FieldPresence::Equals(PR_64),
-        FieldPresence::Equals(PR_65),
-        FieldPresence::Equals(PR_66),
-        FieldPresence::Equals(PR_67),
         FieldPresence::Equals(PR_68),
-        FieldPresence::Equals(PR_69),
-        FieldPresence::Equals(PR_70),
-        FieldPresence::Equals(PR_71),
-        FieldPresence::Equals(PR_72),
-        FieldPresence::Equals(PR_73),
-        FieldPresence::Equals(PR_74),
-        FieldPresence::Equals(PR_75),
-        FieldPresence::Equals(PR_76),
     ]),
-    FieldPresence::Equals(PR_77),
 ]);
-const PRESENCE_48: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_78)]);
-const PRESENCE_49: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_79), FieldPresence::Equals(PR_78)]);
-const PRESENCE_50: FieldPresence = FieldPresence::Equals(PR_80);
-const PRESENCE_51: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_81)]);
-const PRESENCE_52: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_79), FieldPresence::Equals(PR_81)]);
-const PRESENCE_53: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_82)]);
-const PRESENCE_54: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_79), FieldPresence::Equals(PR_82)]);
-const PRESENCE_55: FieldPresence = FieldPresence::Equals(PR_83);
-const PRESENCE_56: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_83)]);
-const PRESENCE_57: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_51), FieldPresence::Equals(PR_84)]);
-const PRESENCE_58: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_79), FieldPresence::Equals(PR_84)]);
-const PRESENCE_59: FieldPresence = FieldPresence::Any(&[
-    FieldPresence::Compare {
-        prerequisite: PR_59,
-        op: openxcvr_core::field_catalog::CompareOp::Le,
-    },
+const PRESENCE_64: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Any(&[
+        FieldPresence::Equals(PR_77),
+        FieldPresence::Equals(PR_78),
+        FieldPresence::Equals(PR_79),
+        FieldPresence::Equals(PR_80),
+        FieldPresence::Equals(PR_81),
+        FieldPresence::Equals(PR_82),
+        FieldPresence::Equals(PR_83),
+        FieldPresence::Equals(PR_84),
+        FieldPresence::Equals(PR_85),
+        FieldPresence::Equals(PR_86),
+        FieldPresence::Equals(PR_87),
+        FieldPresence::Equals(PR_88),
+        FieldPresence::Equals(PR_89),
+        FieldPresence::Equals(PR_90),
+    ]),
     FieldPresence::Equals(PR_60),
 ]);
-const PRESENCE_60: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_52)]);
-const PRESENCE_61: FieldPresence = FieldPresence::Equals(PR_85);
-const PRESENCE_62: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_53)]);
-const PRESENCE_63: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_54)]);
-const PRESENCE_64: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_55)]);
-const PRESENCE_65: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PR_85),
-    FieldPresence::Any(&[FieldPresence::Equals(PR_56), FieldPresence::Equals(PR_57)]),
-]);
+const PRESENCE_65: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_53), FieldPresence::Equals(PR_91)]);
 const PRESENCE_66: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_78)]);
-const PRESENCE_67: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_86), FieldPresence::Equals(PR_78)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_92), FieldPresence::Equals(PR_91)]);
+const PRESENCE_67: FieldPresence = FieldPresence::Equals(PR_93);
 const PRESENCE_68: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_81)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_53), FieldPresence::Equals(PR_94)]);
 const PRESENCE_69: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_86), FieldPresence::Equals(PR_81)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_92), FieldPresence::Equals(PR_94)]);
 const PRESENCE_70: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_82)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_53), FieldPresence::Equals(PR_95)]);
 const PRESENCE_71: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_86), FieldPresence::Equals(PR_82)]);
-const PRESENCE_72: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_83)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_92), FieldPresence::Equals(PR_95)]);
+const PRESENCE_72: FieldPresence = FieldPresence::Equals(PR_96);
 const PRESENCE_73: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_85), FieldPresence::Equals(PR_84)]);
+    FieldPresence::All(&[FieldPresence::Equals(PR_53), FieldPresence::Equals(PR_96)]);
 const PRESENCE_74: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_86), FieldPresence::Equals(PR_84)]);
-const PRESENCE_75: FieldPresence = FieldPresence::All(&[
-    FieldPresence::Equals(PR_87),
+    FieldPresence::All(&[FieldPresence::Equals(PR_53), FieldPresence::Equals(PR_97)]);
+const PRESENCE_75: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_92), FieldPresence::Equals(PR_97)]);
+const PRESENCE_76: FieldPresence = FieldPresence::Any(&[
+    FieldPresence::Compare {
+        prerequisite: PR_67,
+        op: openxcvr_core::field_catalog::CompareOp::Le,
+    },
+    FieldPresence::Equals(PR_68),
+]);
+const PRESENCE_77: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_98), FieldPresence::Equals(PR_54)]);
+const PRESENCE_78: FieldPresence = FieldPresence::Equals(PR_98);
+const PRESENCE_79: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_98), FieldPresence::Equals(PR_55)]);
+const PRESENCE_80: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_98), FieldPresence::Equals(PR_56)]);
+const PRESENCE_81: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_98), FieldPresence::Equals(PR_57)]);
+const PRESENCE_82: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PR_98),
+    FieldPresence::Any(&[FieldPresence::Equals(PR_58), FieldPresence::Equals(PR_59)]),
+]);
+const PRESENCE_83: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_98), FieldPresence::Equals(PR_91)]);
+const PRESENCE_84: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_99), FieldPresence::Equals(PR_91)]);
+const PRESENCE_85: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_98), FieldPresence::Equals(PR_94)]);
+const PRESENCE_86: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_99), FieldPresence::Equals(PR_94)]);
+const PRESENCE_87: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_98), FieldPresence::Equals(PR_95)]);
+const PRESENCE_88: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_99), FieldPresence::Equals(PR_95)]);
+const PRESENCE_89: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_98), FieldPresence::Equals(PR_96)]);
+const PRESENCE_90: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_98), FieldPresence::Equals(PR_97)]);
+const PRESENCE_91: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_99), FieldPresence::Equals(PR_97)]);
+const PRESENCE_92: FieldPresence = FieldPresence::All(&[
+    FieldPresence::Equals(PR_100),
     FieldPresence::Any(&[
-        FieldPresence::All(&[FieldPresence::Equals(PR_88), FieldPresence::Equals(PR_89)]),
-        FieldPresence::All(&[FieldPresence::Equals(PR_90), FieldPresence::Equals(PR_91)]),
+        FieldPresence::All(&[FieldPresence::Equals(PR_101), FieldPresence::Equals(PR_102)]),
+        FieldPresence::All(&[FieldPresence::Equals(PR_103), FieldPresence::Equals(PR_104)]),
     ]),
 ]);
-const PRESENCE_76: FieldPresence = FieldPresence::Equals(PR_92);
-const PRESENCE_77: FieldPresence = FieldPresence::Equals(PR_93);
-const PRESENCE_78: FieldPresence = FieldPresence::Equals(PR_94);
-const PRESENCE_79: FieldPresence = FieldPresence::Equals(PR_95);
-const PRESENCE_80: FieldPresence = FieldPresence::Equals(PR_96);
-const PRESENCE_81: FieldPresence = FieldPresence::Equals(PR_97);
-const PRESENCE_82: FieldPresence = FieldPresence::Equals(PR_98);
-const PRESENCE_83: FieldPresence = FieldPresence::Equals(PR_99);
-const PRESENCE_84: FieldPresence = FieldPresence::Equals(PR_100);
-const PRESENCE_85: FieldPresence = FieldPresence::Equals(PR_101);
-const PRESENCE_86: FieldPresence = FieldPresence::Equals(PR_102);
-const PRESENCE_87: FieldPresence = FieldPresence::Equals(PR_103);
-const PRESENCE_88: FieldPresence = FieldPresence::Equals(PR_104);
-const PRESENCE_89: FieldPresence = FieldPresence::Equals(PR_105);
-const PRESENCE_90: FieldPresence = FieldPresence::Equals(PR_106);
-const PRESENCE_91: FieldPresence = FieldPresence::Equals(PR_107);
-const PRESENCE_92: FieldPresence = FieldPresence::Equals(PR_108);
-const PRESENCE_93: FieldPresence = FieldPresence::Equals(PR_109);
-const PRESENCE_94: FieldPresence = FieldPresence::Equals(PR_110);
-const PRESENCE_95: FieldPresence = FieldPresence::Equals(PR_111);
-const PRESENCE_96: FieldPresence = FieldPresence::Equals(PR_112);
-const PRESENCE_97: FieldPresence = FieldPresence::Equals(PR_113);
-const PRESENCE_98: FieldPresence = FieldPresence::Equals(PR_114);
-const PRESENCE_99: FieldPresence = FieldPresence::Equals(PR_115);
-const PRESENCE_100: FieldPresence = FieldPresence::Equals(PR_116);
-const PRESENCE_101: FieldPresence = FieldPresence::Equals(PR_117);
-const PRESENCE_102: FieldPresence = FieldPresence::Equals(PR_118);
-const PRESENCE_103: FieldPresence = FieldPresence::Equals(PR_119);
-const PRESENCE_104: FieldPresence = FieldPresence::Equals(PR_120);
-const PRESENCE_105: FieldPresence = FieldPresence::Equals(PR_121);
-const PRESENCE_106: FieldPresence = FieldPresence::Equals(PR_122);
-const PRESENCE_107: FieldPresence = FieldPresence::Equals(PR_123);
-const PRESENCE_108: FieldPresence = FieldPresence::Equals(PR_124);
-const PRESENCE_109: FieldPresence = FieldPresence::Equals(PR_125);
-const PRESENCE_110: FieldPresence = FieldPresence::Equals(PR_126);
-const PRESENCE_111: FieldPresence = FieldPresence::Equals(PR_127);
-const PRESENCE_112: FieldPresence = FieldPresence::Equals(PR_128);
-const PRESENCE_113: FieldPresence = FieldPresence::Equals(PR_129);
-const PRESENCE_114: FieldPresence = FieldPresence::Equals(PR_130);
-const PRESENCE_115: FieldPresence = FieldPresence::Equals(PR_131);
-const PRESENCE_116: FieldPresence = FieldPresence::Equals(PR_132);
-const PRESENCE_117: FieldPresence = FieldPresence::Equals(PR_133);
-const PRESENCE_118: FieldPresence = FieldPresence::Equals(PR_134);
-const PRESENCE_119: FieldPresence = FieldPresence::Equals(PR_135);
-const PRESENCE_120: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_137)]);
-const PRESENCE_121: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_138)]);
-const PRESENCE_122: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_139)]);
-const PRESENCE_123: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_140)]);
-const PRESENCE_124: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_141)]);
-const PRESENCE_125: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_142)]);
-const PRESENCE_126: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_143)]);
-const PRESENCE_127: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_144)]);
-const PRESENCE_128: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_145)]);
-const PRESENCE_129: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_146)]);
-const PRESENCE_130: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_147)]);
-const PRESENCE_131: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_148)]);
-const PRESENCE_132: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_149)]);
-const PRESENCE_133: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_150)]);
-const PRESENCE_134: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_151)]);
-const PRESENCE_135: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_152)]);
-const PRESENCE_136: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_153)]);
+const PRESENCE_93: FieldPresence = FieldPresence::Equals(PR_105);
+const PRESENCE_94: FieldPresence = FieldPresence::Equals(PR_106);
+const PRESENCE_95: FieldPresence = FieldPresence::Equals(PR_107);
+const PRESENCE_96: FieldPresence = FieldPresence::Equals(PR_108);
+const PRESENCE_97: FieldPresence = FieldPresence::Equals(PR_109);
+const PRESENCE_98: FieldPresence = FieldPresence::Equals(PR_110);
+const PRESENCE_99: FieldPresence = FieldPresence::Equals(PR_111);
+const PRESENCE_100: FieldPresence = FieldPresence::Equals(PR_112);
+const PRESENCE_101: FieldPresence = FieldPresence::Equals(PR_113);
+const PRESENCE_102: FieldPresence = FieldPresence::Equals(PR_114);
+const PRESENCE_103: FieldPresence = FieldPresence::Equals(PR_115);
+const PRESENCE_104: FieldPresence = FieldPresence::Equals(PR_116);
+const PRESENCE_105: FieldPresence = FieldPresence::Equals(PR_117);
+const PRESENCE_106: FieldPresence = FieldPresence::Equals(PR_118);
+const PRESENCE_107: FieldPresence = FieldPresence::Equals(PR_119);
+const PRESENCE_108: FieldPresence = FieldPresence::Equals(PR_120);
+const PRESENCE_109: FieldPresence = FieldPresence::Equals(PR_121);
+const PRESENCE_110: FieldPresence = FieldPresence::Equals(PR_122);
+const PRESENCE_111: FieldPresence = FieldPresence::Equals(PR_123);
+const PRESENCE_112: FieldPresence = FieldPresence::Equals(PR_124);
+const PRESENCE_113: FieldPresence = FieldPresence::Equals(PR_125);
+const PRESENCE_114: FieldPresence = FieldPresence::Equals(PR_126);
+const PRESENCE_115: FieldPresence = FieldPresence::Equals(PR_127);
+const PRESENCE_116: FieldPresence = FieldPresence::Equals(PR_128);
+const PRESENCE_117: FieldPresence = FieldPresence::Equals(PR_129);
+const PRESENCE_118: FieldPresence = FieldPresence::Equals(PR_130);
+const PRESENCE_119: FieldPresence = FieldPresence::Equals(PR_131);
+const PRESENCE_120: FieldPresence = FieldPresence::Equals(PR_132);
+const PRESENCE_121: FieldPresence = FieldPresence::Equals(PR_133);
+const PRESENCE_122: FieldPresence = FieldPresence::Equals(PR_134);
+const PRESENCE_123: FieldPresence = FieldPresence::Equals(PR_135);
+const PRESENCE_124: FieldPresence = FieldPresence::Equals(PR_136);
+const PRESENCE_125: FieldPresence = FieldPresence::Equals(PR_137);
+const PRESENCE_126: FieldPresence = FieldPresence::Equals(PR_138);
+const PRESENCE_127: FieldPresence = FieldPresence::Equals(PR_139);
+const PRESENCE_128: FieldPresence = FieldPresence::Equals(PR_140);
+const PRESENCE_129: FieldPresence = FieldPresence::Equals(PR_141);
+const PRESENCE_130: FieldPresence = FieldPresence::Equals(PR_142);
+const PRESENCE_131: FieldPresence = FieldPresence::Equals(PR_143);
+const PRESENCE_132: FieldPresence = FieldPresence::Equals(PR_144);
+const PRESENCE_133: FieldPresence = FieldPresence::Equals(PR_145);
+const PRESENCE_134: FieldPresence = FieldPresence::Equals(PR_146);
+const PRESENCE_135: FieldPresence = FieldPresence::Equals(PR_147);
+const PRESENCE_136: FieldPresence = FieldPresence::Equals(PR_148);
 const PRESENCE_137: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_136), FieldPresence::Equals(PR_154)]);
-const PRESENCE_138: FieldPresence = FieldPresence::All(&[
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_150)]);
+const PRESENCE_138: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_151)]);
+const PRESENCE_139: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_152)]);
+const PRESENCE_140: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_153)]);
+const PRESENCE_141: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_154)]);
+const PRESENCE_142: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_155)]);
+const PRESENCE_143: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_156)]);
+const PRESENCE_144: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_157)]);
+const PRESENCE_145: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_158)]);
+const PRESENCE_146: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_159)]);
+const PRESENCE_147: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_160)]);
+const PRESENCE_148: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_161)]);
+const PRESENCE_149: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_162)]);
+const PRESENCE_150: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_163)]);
+const PRESENCE_151: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_164)]);
+const PRESENCE_152: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_165)]);
+const PRESENCE_153: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_166)]);
+const PRESENCE_154: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_149), FieldPresence::Equals(PR_167)]);
+const PRESENCE_155: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
-        FieldPresence::Equals(PR_155),
-        FieldPresence::Equals(PR_156),
-        FieldPresence::Equals(PR_157),
-        FieldPresence::Equals(PR_158),
-        FieldPresence::Equals(PR_159),
-        FieldPresence::Equals(PR_160),
-        FieldPresence::Equals(PR_161),
-        FieldPresence::Equals(PR_162),
-        FieldPresence::Equals(PR_163),
-        FieldPresence::Equals(PR_164),
-        FieldPresence::Equals(PR_165),
-        FieldPresence::Equals(PR_166),
-        FieldPresence::Equals(PR_167),
         FieldPresence::Equals(PR_168),
         FieldPresence::Equals(PR_169),
         FieldPresence::Equals(PR_170),
@@ -1039,55 +1073,68 @@ const PRESENCE_138: FieldPresence = FieldPresence::All(&[
         FieldPresence::Equals(PR_184),
         FieldPresence::Equals(PR_185),
         FieldPresence::Equals(PR_186),
-    ]),
-    FieldPresence::All(&[FieldPresence::Equals(PR_187), FieldPresence::Equals(PR_188)]),
-    FieldPresence::Any(&[
+        FieldPresence::Equals(PR_187),
+        FieldPresence::Equals(PR_188),
         FieldPresence::Equals(PR_189),
+        FieldPresence::Equals(PR_190),
+        FieldPresence::Equals(PR_191),
+        FieldPresence::Equals(PR_192),
+        FieldPresence::Equals(PR_193),
+        FieldPresence::Equals(PR_194),
+        FieldPresence::Equals(PR_195),
+        FieldPresence::Equals(PR_196),
+        FieldPresence::Equals(PR_197),
+        FieldPresence::Equals(PR_198),
+        FieldPresence::Equals(PR_199),
+    ]),
+    FieldPresence::All(&[FieldPresence::Equals(PR_200), FieldPresence::Equals(PR_201)]),
+    FieldPresence::Any(&[
+        FieldPresence::Equals(PR_202),
         FieldPresence::All(&[
             FieldPresence::Any(&[
                 FieldPresence::Compare {
-                    prerequisite: PR_137,
+                    prerequisite: PR_150,
                     op: openxcvr_core::field_catalog::CompareOp::Lt,
                 },
                 FieldPresence::Compare {
-                    prerequisite: PR_143,
+                    prerequisite: PR_156,
                     op: openxcvr_core::field_catalog::CompareOp::Gt,
                 },
             ]),
             FieldPresence::Compare {
-                prerequisite: PR_149,
+                prerequisite: PR_162,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
             FieldPresence::Compare {
-                prerequisite: PR_150,
+                prerequisite: PR_163,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
         ]),
     ]),
     FieldPresence::Any(&[
-        FieldPresence::Equals(PR_105),
+        FieldPresence::Equals(PR_118),
         FieldPresence::All(&[
-            FieldPresence::Equals(PR_134),
+            FieldPresence::Equals(PR_147),
             FieldPresence::Any(&[
-                FieldPresence::Equals(PR_190),
+                FieldPresence::Equals(PR_203),
                 FieldPresence::Any(&[
-                    FieldPresence::Equals(PR_124),
-                    FieldPresence::Equals(PR_129),
-                    FieldPresence::Equals(PR_130),
-                    FieldPresence::Equals(PR_98),
-                    FieldPresence::Equals(PR_97),
-                    FieldPresence::Equals(PR_96),
-                    FieldPresence::Equals(PR_95),
+                    FieldPresence::Equals(PR_137),
+                    FieldPresence::Equals(PR_142),
+                    FieldPresence::Equals(PR_143),
+                    FieldPresence::Equals(PR_111),
+                    FieldPresence::Equals(PR_110),
+                    FieldPresence::Equals(PR_109),
+                    FieldPresence::Equals(PR_108),
                 ]),
                 FieldPresence::All(&[
-                    FieldPresence::Equals(PR_136),
+                    FieldPresence::Equals(PR_149),
                     FieldPresence::All(&[
                         FieldPresence::Compare {
-                            prerequisite: PR_145,
+                            prerequisite: PR_158,
                             op: openxcvr_core::field_catalog::CompareOp::Ge,
                         },
                         FieldPresence::Compare {
-                            prerequisite: PR_147,
+                            prerequisite: PR_160,
                             op: openxcvr_core::field_catalog::CompareOp::Le,
                         },
                     ]),
@@ -1095,26 +1142,13 @@ const PRESENCE_138: FieldPresence = FieldPresence::All(&[
             ]),
         ]),
         FieldPresence::All(&[
-            FieldPresence::Equals(PR_136),
-            FieldPresence::Any(&[FieldPresence::Equals(PR_144), FieldPresence::Equals(PR_151)]),
+            FieldPresence::Equals(PR_149),
+            FieldPresence::Any(&[FieldPresence::Equals(PR_157), FieldPresence::Equals(PR_164)]),
         ]),
     ]),
 ]);
-const PRESENCE_139: FieldPresence = FieldPresence::All(&[
+const PRESENCE_156: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
-        FieldPresence::Equals(PR_155),
-        FieldPresence::Equals(PR_156),
-        FieldPresence::Equals(PR_157),
-        FieldPresence::Equals(PR_158),
-        FieldPresence::Equals(PR_159),
-        FieldPresence::Equals(PR_160),
-        FieldPresence::Equals(PR_161),
-        FieldPresence::Equals(PR_162),
-        FieldPresence::Equals(PR_163),
-        FieldPresence::Equals(PR_164),
-        FieldPresence::Equals(PR_165),
-        FieldPresence::Equals(PR_166),
-        FieldPresence::Equals(PR_167),
         FieldPresence::Equals(PR_168),
         FieldPresence::Equals(PR_169),
         FieldPresence::Equals(PR_170),
@@ -1134,350 +1168,350 @@ const PRESENCE_139: FieldPresence = FieldPresence::All(&[
         FieldPresence::Equals(PR_184),
         FieldPresence::Equals(PR_185),
         FieldPresence::Equals(PR_186),
-    ]),
-    FieldPresence::All(&[FieldPresence::Equals(PR_191), FieldPresence::Equals(PR_192)]),
-    FieldPresence::Any(&[
+        FieldPresence::Equals(PR_187),
+        FieldPresence::Equals(PR_188),
         FieldPresence::Equals(PR_189),
+        FieldPresence::Equals(PR_190),
+        FieldPresence::Equals(PR_191),
+        FieldPresence::Equals(PR_192),
+        FieldPresence::Equals(PR_193),
+        FieldPresence::Equals(PR_194),
+        FieldPresence::Equals(PR_195),
+        FieldPresence::Equals(PR_196),
+        FieldPresence::Equals(PR_197),
+        FieldPresence::Equals(PR_198),
+        FieldPresence::Equals(PR_199),
+    ]),
+    FieldPresence::All(&[FieldPresence::Equals(PR_204), FieldPresence::Equals(PR_205)]),
+    FieldPresence::Any(&[
+        FieldPresence::Equals(PR_202),
         FieldPresence::All(&[
             FieldPresence::Any(&[
                 FieldPresence::Compare {
-                    prerequisite: PR_137,
+                    prerequisite: PR_150,
                     op: openxcvr_core::field_catalog::CompareOp::Lt,
                 },
                 FieldPresence::Compare {
-                    prerequisite: PR_143,
+                    prerequisite: PR_156,
                     op: openxcvr_core::field_catalog::CompareOp::Gt,
                 },
             ]),
             FieldPresence::Compare {
-                prerequisite: PR_149,
+                prerequisite: PR_162,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
             FieldPresence::Compare {
-                prerequisite: PR_150,
+                prerequisite: PR_163,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
         ]),
     ]),
     FieldPresence::Any(&[
-        FieldPresence::Equals(PR_189),
+        FieldPresence::Equals(PR_202),
         FieldPresence::All(&[
             FieldPresence::Compare {
-                prerequisite: PR_144,
+                prerequisite: PR_157,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
             FieldPresence::Compare {
-                prerequisite: PR_151,
+                prerequisite: PR_164,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
         ]),
     ]),
     FieldPresence::Any(&[
         FieldPresence::Any(&[
-            FieldPresence::Equals(PR_124),
-            FieldPresence::Equals(PR_129),
-            FieldPresence::Equals(PR_130),
-            FieldPresence::Equals(PR_98),
-            FieldPresence::Equals(PR_97),
-            FieldPresence::Equals(PR_96),
-            FieldPresence::Equals(PR_95),
-            FieldPresence::Equals(PR_106),
-            FieldPresence::Equals(PR_135),
+            FieldPresence::Equals(PR_137),
+            FieldPresence::Equals(PR_142),
+            FieldPresence::Equals(PR_143),
+            FieldPresence::Equals(PR_111),
+            FieldPresence::Equals(PR_110),
+            FieldPresence::Equals(PR_109),
+            FieldPresence::Equals(PR_108),
+            FieldPresence::Equals(PR_119),
+            FieldPresence::Equals(PR_148),
         ]),
         FieldPresence::All(&[
-            FieldPresence::Equals(PR_136),
+            FieldPresence::Equals(PR_149),
             FieldPresence::All(&[
                 FieldPresence::Compare {
-                    prerequisite: PR_145,
+                    prerequisite: PR_158,
                     op: openxcvr_core::field_catalog::CompareOp::Ge,
                 },
                 FieldPresence::Compare {
-                    prerequisite: PR_147,
+                    prerequisite: PR_160,
                     op: openxcvr_core::field_catalog::CompareOp::Le,
                 },
             ]),
         ]),
     ]),
 ]);
-const PRESENCE_140: FieldPresence = FieldPresence::All(&[
+const PRESENCE_157: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
         FieldPresence::All(&[
-            FieldPresence::Equals(PR_189),
+            FieldPresence::Equals(PR_202),
             FieldPresence::Any(&[
-                FieldPresence::Equals(PR_99),
-                FieldPresence::Equals(PR_100),
-                FieldPresence::Equals(PR_101),
-                FieldPresence::Equals(PR_102),
-                FieldPresence::Equals(PR_103),
-                FieldPresence::Equals(PR_104),
-                FieldPresence::Equals(PR_107),
-                FieldPresence::Equals(PR_108),
-                FieldPresence::Equals(PR_109),
-                FieldPresence::Equals(PR_110),
-                FieldPresence::Equals(PR_111),
                 FieldPresence::Equals(PR_112),
                 FieldPresence::Equals(PR_113),
                 FieldPresence::Equals(PR_114),
                 FieldPresence::Equals(PR_115),
                 FieldPresence::Equals(PR_116),
                 FieldPresence::Equals(PR_117),
-                FieldPresence::Equals(PR_118),
-                FieldPresence::Equals(PR_119),
                 FieldPresence::Equals(PR_120),
                 FieldPresence::Equals(PR_121),
                 FieldPresence::Equals(PR_122),
+                FieldPresence::Equals(PR_123),
+                FieldPresence::Equals(PR_124),
                 FieldPresence::Equals(PR_125),
                 FieldPresence::Equals(PR_126),
                 FieldPresence::Equals(PR_127),
                 FieldPresence::Equals(PR_128),
+                FieldPresence::Equals(PR_129),
+                FieldPresence::Equals(PR_130),
                 FieldPresence::Equals(PR_131),
                 FieldPresence::Equals(PR_132),
                 FieldPresence::Equals(PR_133),
-                FieldPresence::Equals(PR_94),
-                FieldPresence::Equals(PR_93),
-                FieldPresence::Equals(PR_92),
+                FieldPresence::Equals(PR_134),
+                FieldPresence::Equals(PR_135),
+                FieldPresence::Equals(PR_138),
+                FieldPresence::Equals(PR_139),
+                FieldPresence::Equals(PR_140),
+                FieldPresence::Equals(PR_141),
+                FieldPresence::Equals(PR_144),
+                FieldPresence::Equals(PR_145),
+                FieldPresence::Equals(PR_146),
+                FieldPresence::Equals(PR_107),
+                FieldPresence::Equals(PR_106),
+                FieldPresence::Equals(PR_105),
             ]),
         ]),
         FieldPresence::All(&[
-            FieldPresence::Equals(PR_136),
+            FieldPresence::Equals(PR_149),
             FieldPresence::Any(&[
                 FieldPresence::All(&[
                     FieldPresence::Compare {
-                        prerequisite: PR_138,
+                        prerequisite: PR_151,
                         op: openxcvr_core::field_catalog::CompareOp::Ge,
                     },
                     FieldPresence::Compare {
-                        prerequisite: PR_143,
+                        prerequisite: PR_156,
                         op: openxcvr_core::field_catalog::CompareOp::Le,
                     },
                 ]),
-                FieldPresence::Equals(PR_149),
+                FieldPresence::Equals(PR_162),
             ]),
         ]),
     ]),
     FieldPresence::All(&[
         FieldPresence::Compare {
-            prerequisite: PR_135,
+            prerequisite: PR_148,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
         FieldPresence::Compare {
-            prerequisite: PR_106,
-            op: openxcvr_core::field_catalog::CompareOp::Ne,
-        },
-    ]),
-    FieldPresence::All(&[
-        FieldPresence::Compare {
-            prerequisite: PR_134,
-            op: openxcvr_core::field_catalog::CompareOp::Ne,
-        },
-        FieldPresence::Compare {
-            prerequisite: PR_105,
+            prerequisite: PR_119,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
     ]),
     FieldPresence::All(&[
         FieldPresence::Compare {
-            prerequisite: PR_124,
+            prerequisite: PR_147,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
         FieldPresence::Compare {
-            prerequisite: PR_98,
-            op: openxcvr_core::field_catalog::CompareOp::Ne,
-        },
-        FieldPresence::Compare {
-            prerequisite: PR_97,
-            op: openxcvr_core::field_catalog::CompareOp::Ne,
-        },
-        FieldPresence::Compare {
-            prerequisite: PR_96,
-            op: openxcvr_core::field_catalog::CompareOp::Ne,
-        },
-        FieldPresence::Compare {
-            prerequisite: PR_95,
+            prerequisite: PR_118,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
     ]),
     FieldPresence::All(&[
         FieldPresence::Compare {
-            prerequisite: PR_123,
+            prerequisite: PR_137,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
         FieldPresence::Compare {
-            prerequisite: PR_129,
+            prerequisite: PR_111,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
         FieldPresence::Compare {
-            prerequisite: PR_130,
+            prerequisite: PR_110,
+            op: openxcvr_core::field_catalog::CompareOp::Ne,
+        },
+        FieldPresence::Compare {
+            prerequisite: PR_109,
+            op: openxcvr_core::field_catalog::CompareOp::Ne,
+        },
+        FieldPresence::Compare {
+            prerequisite: PR_108,
+            op: openxcvr_core::field_catalog::CompareOp::Ne,
+        },
+    ]),
+    FieldPresence::All(&[
+        FieldPresence::Compare {
+            prerequisite: PR_136,
+            op: openxcvr_core::field_catalog::CompareOp::Ne,
+        },
+        FieldPresence::Compare {
+            prerequisite: PR_142,
+            op: openxcvr_core::field_catalog::CompareOp::Ne,
+        },
+        FieldPresence::Compare {
+            prerequisite: PR_143,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
     ]),
 ]);
-const PRESENCE_141: FieldPresence = FieldPresence::All(&[
+const PRESENCE_158: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::All(&[
-            FieldPresence::Equals(PR_193),
-            FieldPresence::Equals(PR_194),
-            FieldPresence::Equals(PR_195),
-            FieldPresence::Equals(PR_196),
-            FieldPresence::Equals(PR_197),
-            FieldPresence::Equals(PR_198),
-            FieldPresence::Equals(PR_199),
+            FieldPresence::Equals(PR_206),
+            FieldPresence::Equals(PR_207),
+            FieldPresence::Equals(PR_208),
+            FieldPresence::Equals(PR_209),
+            FieldPresence::Equals(PR_210),
+            FieldPresence::Equals(PR_211),
+            FieldPresence::Equals(PR_212),
+            FieldPresence::Equals(PR_213),
             FieldPresence::Equals(PR_200),
-            FieldPresence::Equals(PR_187),
-            FieldPresence::Equals(PR_188),
-            FieldPresence::Equals(PR_191),
-            FieldPresence::Equals(PR_192),
+            FieldPresence::Equals(PR_201),
+            FieldPresence::Equals(PR_204),
+            FieldPresence::Equals(PR_205),
         ]),
         FieldPresence::All(&[
             FieldPresence::Compare {
-                prerequisite: PR_201,
+                prerequisite: PR_214,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
             FieldPresence::Compare {
-                prerequisite: PR_190,
+                prerequisite: PR_203,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
             FieldPresence::Compare {
-                prerequisite: PR_202,
+                prerequisite: PR_215,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
         ]),
     ]),
     FieldPresence::Any(&[
         FieldPresence::Any(&[
-            FieldPresence::Equals(PR_99),
-            FieldPresence::Equals(PR_100),
-            FieldPresence::Equals(PR_101),
-            FieldPresence::Equals(PR_102),
-            FieldPresence::Equals(PR_103),
-            FieldPresence::Equals(PR_104),
-            FieldPresence::Equals(PR_107),
-            FieldPresence::Equals(PR_108),
-            FieldPresence::Equals(PR_109),
-            FieldPresence::Equals(PR_110),
-            FieldPresence::Equals(PR_111),
             FieldPresence::Equals(PR_112),
             FieldPresence::Equals(PR_113),
             FieldPresence::Equals(PR_114),
             FieldPresence::Equals(PR_115),
             FieldPresence::Equals(PR_116),
             FieldPresence::Equals(PR_117),
-            FieldPresence::Equals(PR_118),
-            FieldPresence::Equals(PR_119),
             FieldPresence::Equals(PR_120),
             FieldPresence::Equals(PR_121),
             FieldPresence::Equals(PR_122),
+            FieldPresence::Equals(PR_123),
+            FieldPresence::Equals(PR_124),
             FieldPresence::Equals(PR_125),
             FieldPresence::Equals(PR_126),
             FieldPresence::Equals(PR_127),
             FieldPresence::Equals(PR_128),
+            FieldPresence::Equals(PR_129),
+            FieldPresence::Equals(PR_130),
             FieldPresence::Equals(PR_131),
             FieldPresence::Equals(PR_132),
             FieldPresence::Equals(PR_133),
-            FieldPresence::Equals(PR_94),
-            FieldPresence::Equals(PR_93),
-            FieldPresence::Equals(PR_92),
+            FieldPresence::Equals(PR_134),
+            FieldPresence::Equals(PR_135),
+            FieldPresence::Equals(PR_138),
+            FieldPresence::Equals(PR_139),
+            FieldPresence::Equals(PR_140),
+            FieldPresence::Equals(PR_141),
+            FieldPresence::Equals(PR_144),
+            FieldPresence::Equals(PR_145),
+            FieldPresence::Equals(PR_146),
+            FieldPresence::Equals(PR_107),
+            FieldPresence::Equals(PR_106),
+            FieldPresence::Equals(PR_105),
         ]),
         FieldPresence::All(&[
-            FieldPresence::Equals(PR_136),
+            FieldPresence::Equals(PR_149),
             FieldPresence::Any(&[
                 FieldPresence::All(&[
                     FieldPresence::Compare {
-                        prerequisite: PR_138,
+                        prerequisite: PR_151,
                         op: openxcvr_core::field_catalog::CompareOp::Ge,
                     },
                     FieldPresence::Compare {
-                        prerequisite: PR_143,
+                        prerequisite: PR_156,
                         op: openxcvr_core::field_catalog::CompareOp::Le,
                     },
                 ]),
-                FieldPresence::Equals(PR_149),
+                FieldPresence::Equals(PR_162),
             ]),
         ]),
     ]),
     FieldPresence::Any(&[
-        FieldPresence::Equals(PR_189),
+        FieldPresence::Equals(PR_202),
         FieldPresence::All(&[
             FieldPresence::Any(&[
                 FieldPresence::Compare {
-                    prerequisite: PR_145,
+                    prerequisite: PR_158,
                     op: openxcvr_core::field_catalog::CompareOp::Lt,
                 },
                 FieldPresence::Compare {
-                    prerequisite: PR_147,
+                    prerequisite: PR_160,
                     op: openxcvr_core::field_catalog::CompareOp::Gt,
                 },
             ]),
-            FieldPresence::Compare {
-                prerequisite: PR_137,
-                op: openxcvr_core::field_catalog::CompareOp::Ne,
-            },
-            FieldPresence::Compare {
-                prerequisite: PR_144,
-                op: openxcvr_core::field_catalog::CompareOp::Ne,
-            },
             FieldPresence::Compare {
                 prerequisite: PR_150,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
             FieldPresence::Compare {
-                prerequisite: PR_151,
+                prerequisite: PR_157,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
             FieldPresence::Compare {
-                prerequisite: PR_148,
+                prerequisite: PR_163,
+                op: openxcvr_core::field_catalog::CompareOp::Ne,
+            },
+            FieldPresence::Compare {
+                prerequisite: PR_164,
+                op: openxcvr_core::field_catalog::CompareOp::Ne,
+            },
+            FieldPresence::Compare {
+                prerequisite: PR_161,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
             FieldPresence::Any(&[
                 FieldPresence::Compare {
-                    prerequisite: PR_152,
+                    prerequisite: PR_165,
                     op: openxcvr_core::field_catalog::CompareOp::Lt,
                 },
                 FieldPresence::Compare {
-                    prerequisite: PR_154,
+                    prerequisite: PR_167,
                     op: openxcvr_core::field_catalog::CompareOp::Gt,
                 },
             ]),
         ]),
     ]),
 ]);
-const PRESENCE_142: FieldPresence = FieldPresence::Equals(PR_87);
-const PRESENCE_143: FieldPresence =
-    FieldPresence::All(&[FieldPresence::Equals(PR_188), FieldPresence::Equals(PR_192)]);
-const PRESENCE_144: FieldPresence = FieldPresence::Equals(PR_203);
-const PRESENCE_145: FieldPresence = FieldPresence::Equals(PR_137);
-const PRESENCE_146: FieldPresence = FieldPresence::Equals(PR_138);
-const PRESENCE_147: FieldPresence = FieldPresence::Equals(PR_139);
-const PRESENCE_148: FieldPresence = FieldPresence::Equals(PR_140);
-const PRESENCE_149: FieldPresence = FieldPresence::Equals(PR_141);
-const PRESENCE_150: FieldPresence = FieldPresence::Equals(PR_142);
-const PRESENCE_151: FieldPresence = FieldPresence::Equals(PR_143);
-const PRESENCE_152: FieldPresence = FieldPresence::Equals(PR_144);
-const PRESENCE_153: FieldPresence = FieldPresence::Equals(PR_145);
-const PRESENCE_154: FieldPresence = FieldPresence::Equals(PR_146);
-const PRESENCE_155: FieldPresence = FieldPresence::Equals(PR_147);
-const PRESENCE_156: FieldPresence = FieldPresence::Equals(PR_148);
-const PRESENCE_157: FieldPresence = FieldPresence::Equals(PR_149);
-const PRESENCE_158: FieldPresence = FieldPresence::Equals(PR_150);
-const PRESENCE_159: FieldPresence = FieldPresence::Equals(PR_151);
-const PRESENCE_160: FieldPresence = FieldPresence::Equals(PR_152);
-const PRESENCE_161: FieldPresence = FieldPresence::Equals(PR_153);
-const PRESENCE_162: FieldPresence = FieldPresence::Equals(PR_154);
-const PRESENCE_163: FieldPresence = FieldPresence::All(&[
+const PRESENCE_159: FieldPresence = FieldPresence::Equals(PR_100);
+const PRESENCE_160: FieldPresence =
+    FieldPresence::All(&[FieldPresence::Equals(PR_201), FieldPresence::Equals(PR_205)]);
+const PRESENCE_161: FieldPresence = FieldPresence::Equals(PR_216);
+const PRESENCE_162: FieldPresence = FieldPresence::Equals(PR_150);
+const PRESENCE_163: FieldPresence = FieldPresence::Equals(PR_151);
+const PRESENCE_164: FieldPresence = FieldPresence::Equals(PR_152);
+const PRESENCE_165: FieldPresence = FieldPresence::Equals(PR_153);
+const PRESENCE_166: FieldPresence = FieldPresence::Equals(PR_154);
+const PRESENCE_167: FieldPresence = FieldPresence::Equals(PR_155);
+const PRESENCE_168: FieldPresence = FieldPresence::Equals(PR_156);
+const PRESENCE_169: FieldPresence = FieldPresence::Equals(PR_157);
+const PRESENCE_170: FieldPresence = FieldPresence::Equals(PR_158);
+const PRESENCE_171: FieldPresence = FieldPresence::Equals(PR_159);
+const PRESENCE_172: FieldPresence = FieldPresence::Equals(PR_160);
+const PRESENCE_173: FieldPresence = FieldPresence::Equals(PR_161);
+const PRESENCE_174: FieldPresence = FieldPresence::Equals(PR_162);
+const PRESENCE_175: FieldPresence = FieldPresence::Equals(PR_163);
+const PRESENCE_176: FieldPresence = FieldPresence::Equals(PR_164);
+const PRESENCE_177: FieldPresence = FieldPresence::Equals(PR_165);
+const PRESENCE_178: FieldPresence = FieldPresence::Equals(PR_166);
+const PRESENCE_179: FieldPresence = FieldPresence::Equals(PR_167);
+const PRESENCE_180: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
-        FieldPresence::Equals(PR_155),
-        FieldPresence::Equals(PR_156),
-        FieldPresence::Equals(PR_157),
-        FieldPresence::Equals(PR_158),
-        FieldPresence::Equals(PR_159),
-        FieldPresence::Equals(PR_160),
-        FieldPresence::Equals(PR_161),
-        FieldPresence::Equals(PR_162),
-        FieldPresence::Equals(PR_163),
-        FieldPresence::Equals(PR_164),
-        FieldPresence::Equals(PR_165),
-        FieldPresence::Equals(PR_166),
-        FieldPresence::Equals(PR_167),
         FieldPresence::Equals(PR_168),
         FieldPresence::Equals(PR_169),
         FieldPresence::Equals(PR_170),
@@ -1497,93 +1531,93 @@ const PRESENCE_163: FieldPresence = FieldPresence::All(&[
         FieldPresence::Equals(PR_184),
         FieldPresence::Equals(PR_185),
         FieldPresence::Equals(PR_186),
+        FieldPresence::Equals(PR_187),
+        FieldPresence::Equals(PR_188),
+        FieldPresence::Equals(PR_189),
+        FieldPresence::Equals(PR_190),
+        FieldPresence::Equals(PR_191),
+        FieldPresence::Equals(PR_192),
+        FieldPresence::Equals(PR_193),
+        FieldPresence::Equals(PR_194),
+        FieldPresence::Equals(PR_195),
+        FieldPresence::Equals(PR_196),
+        FieldPresence::Equals(PR_197),
+        FieldPresence::Equals(PR_198),
+        FieldPresence::Equals(PR_199),
     ]),
-    FieldPresence::All(&[FieldPresence::Equals(PR_187), FieldPresence::Equals(PR_188)]),
+    FieldPresence::All(&[FieldPresence::Equals(PR_200), FieldPresence::Equals(PR_201)]),
     FieldPresence::All(&[
         FieldPresence::Any(&[
             FieldPresence::Compare {
-                prerequisite: PR_137,
+                prerequisite: PR_150,
                 op: openxcvr_core::field_catalog::CompareOp::Lt,
             },
             FieldPresence::Compare {
-                prerequisite: PR_143,
+                prerequisite: PR_156,
                 op: openxcvr_core::field_catalog::CompareOp::Gt,
             },
         ]),
         FieldPresence::Compare {
-            prerequisite: PR_149,
+            prerequisite: PR_162,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
         FieldPresence::Compare {
-            prerequisite: PR_150,
+            prerequisite: PR_163,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
     ]),
     FieldPresence::Any(&[
-        FieldPresence::Equals(PR_105),
+        FieldPresence::Equals(PR_118),
         FieldPresence::All(&[
-            FieldPresence::Equals(PR_134),
+            FieldPresence::Equals(PR_147),
             FieldPresence::Any(&[
-                FieldPresence::Equals(PR_190),
+                FieldPresence::Equals(PR_203),
                 FieldPresence::Any(&[
-                    FieldPresence::Equals(PR_124),
-                    FieldPresence::Equals(PR_129),
-                    FieldPresence::Equals(PR_130),
-                    FieldPresence::Equals(PR_98),
-                    FieldPresence::Equals(PR_97),
-                    FieldPresence::Equals(PR_96),
-                    FieldPresence::Equals(PR_95),
+                    FieldPresence::Equals(PR_137),
+                    FieldPresence::Equals(PR_142),
+                    FieldPresence::Equals(PR_143),
+                    FieldPresence::Equals(PR_111),
+                    FieldPresence::Equals(PR_110),
+                    FieldPresence::Equals(PR_109),
+                    FieldPresence::Equals(PR_108),
                 ]),
                 FieldPresence::All(&[
                     FieldPresence::Compare {
-                        prerequisite: PR_145,
+                        prerequisite: PR_158,
                         op: openxcvr_core::field_catalog::CompareOp::Ge,
                     },
                     FieldPresence::Compare {
-                        prerequisite: PR_147,
+                        prerequisite: PR_160,
                         op: openxcvr_core::field_catalog::CompareOp::Le,
                     },
                 ]),
             ]),
         ]),
-        FieldPresence::Any(&[FieldPresence::Equals(PR_144), FieldPresence::Equals(PR_151)]),
+        FieldPresence::Any(&[FieldPresence::Equals(PR_157), FieldPresence::Equals(PR_164)]),
     ]),
 ]);
-const PRESENCE_164: FieldPresence = FieldPresence::All(&[
+const PRESENCE_181: FieldPresence = FieldPresence::All(&[
     FieldPresence::Any(&[
-        FieldPresence::All(&[FieldPresence::Equals(PR_187), FieldPresence::Equals(PR_188)]),
-        FieldPresence::All(&[FieldPresence::Equals(PR_191), FieldPresence::Equals(PR_192)]),
+        FieldPresence::All(&[FieldPresence::Equals(PR_200), FieldPresence::Equals(PR_201)]),
+        FieldPresence::All(&[FieldPresence::Equals(PR_204), FieldPresence::Equals(PR_205)]),
     ]),
     FieldPresence::Any(&[
         FieldPresence::All(&[
-            FieldPresence::Any(&[FieldPresence::Equals(PR_137), FieldPresence::Equals(PR_150)]),
-            FieldPresence::Equals(PR_187),
-            FieldPresence::Equals(PR_188),
-            FieldPresence::Equals(PR_191),
-            FieldPresence::Equals(PR_194),
-            FieldPresence::Equals(PR_197),
-            FieldPresence::Equals(PR_198),
-            FieldPresence::Equals(PR_199),
+            FieldPresence::Any(&[FieldPresence::Equals(PR_150), FieldPresence::Equals(PR_163)]),
             FieldPresence::Equals(PR_200),
-            FieldPresence::Equals(PR_193),
-            FieldPresence::Equals(PR_195),
-            FieldPresence::Equals(PR_196),
+            FieldPresence::Equals(PR_201),
+            FieldPresence::Equals(PR_204),
+            FieldPresence::Equals(PR_207),
+            FieldPresence::Equals(PR_210),
+            FieldPresence::Equals(PR_211),
+            FieldPresence::Equals(PR_212),
+            FieldPresence::Equals(PR_213),
+            FieldPresence::Equals(PR_206),
+            FieldPresence::Equals(PR_208),
+            FieldPresence::Equals(PR_209),
         ]),
         FieldPresence::All(&[
             FieldPresence::All(&[
-                FieldPresence::Equals(PR_155),
-                FieldPresence::Equals(PR_156),
-                FieldPresence::Equals(PR_157),
-                FieldPresence::Equals(PR_158),
-                FieldPresence::Equals(PR_159),
-                FieldPresence::Equals(PR_160),
-                FieldPresence::Equals(PR_161),
-                FieldPresence::Equals(PR_162),
-                FieldPresence::Equals(PR_163),
-                FieldPresence::Equals(PR_164),
-                FieldPresence::Equals(PR_165),
-                FieldPresence::Equals(PR_166),
-                FieldPresence::Equals(PR_167),
                 FieldPresence::Equals(PR_168),
                 FieldPresence::Equals(PR_169),
                 FieldPresence::Equals(PR_170),
@@ -1603,88 +1637,88 @@ const PRESENCE_164: FieldPresence = FieldPresence::All(&[
                 FieldPresence::Equals(PR_184),
                 FieldPresence::Equals(PR_185),
                 FieldPresence::Equals(PR_186),
+                FieldPresence::Equals(PR_187),
+                FieldPresence::Equals(PR_188),
+                FieldPresence::Equals(PR_189),
+                FieldPresence::Equals(PR_190),
+                FieldPresence::Equals(PR_191),
+                FieldPresence::Equals(PR_192),
+                FieldPresence::Equals(PR_193),
+                FieldPresence::Equals(PR_194),
+                FieldPresence::Equals(PR_195),
+                FieldPresence::Equals(PR_196),
+                FieldPresence::Equals(PR_197),
+                FieldPresence::Equals(PR_198),
+                FieldPresence::Equals(PR_199),
             ]),
             FieldPresence::All(&[
                 FieldPresence::Any(&[
                     FieldPresence::Compare {
-                        prerequisite: PR_137,
+                        prerequisite: PR_150,
                         op: openxcvr_core::field_catalog::CompareOp::Lt,
                     },
                     FieldPresence::Compare {
-                        prerequisite: PR_143,
+                        prerequisite: PR_156,
                         op: openxcvr_core::field_catalog::CompareOp::Gt,
                     },
                 ]),
                 FieldPresence::Compare {
-                    prerequisite: PR_149,
+                    prerequisite: PR_162,
                     op: openxcvr_core::field_catalog::CompareOp::Ne,
                 },
                 FieldPresence::Compare {
-                    prerequisite: PR_150,
+                    prerequisite: PR_163,
                     op: openxcvr_core::field_catalog::CompareOp::Ne,
                 },
             ]),
             FieldPresence::Any(&[
                 FieldPresence::All(&[
                     FieldPresence::Any(&[
-                        FieldPresence::Equals(PR_144),
-                        FieldPresence::Equals(PR_151),
+                        FieldPresence::Equals(PR_157),
+                        FieldPresence::Equals(PR_164),
                     ]),
-                    FieldPresence::Equals(PR_187),
-                    FieldPresence::Equals(PR_188),
+                    FieldPresence::Equals(PR_200),
+                    FieldPresence::Equals(PR_201),
                 ]),
                 FieldPresence::All(&[
                     FieldPresence::Compare {
-                        prerequisite: PR_145,
+                        prerequisite: PR_158,
                         op: openxcvr_core::field_catalog::CompareOp::Ge,
                     },
                     FieldPresence::Compare {
-                        prerequisite: PR_147,
+                        prerequisite: PR_160,
                         op: openxcvr_core::field_catalog::CompareOp::Le,
                     },
                 ]),
                 FieldPresence::All(&[
                     FieldPresence::All(&[
                         FieldPresence::Compare {
-                            prerequisite: PR_144,
+                            prerequisite: PR_157,
                             op: openxcvr_core::field_catalog::CompareOp::Ne,
                         },
                         FieldPresence::Compare {
-                            prerequisite: PR_151,
+                            prerequisite: PR_164,
                             op: openxcvr_core::field_catalog::CompareOp::Ne,
                         },
                     ]),
                     FieldPresence::Any(&[
-                        FieldPresence::Equals(PR_106),
-                        FieldPresence::Equals(PR_135),
-                        FieldPresence::Equals(PR_105),
-                        FieldPresence::Equals(PR_134),
-                        FieldPresence::Equals(PR_124),
-                        FieldPresence::Equals(PR_98),
-                        FieldPresence::Equals(PR_97),
-                        FieldPresence::Equals(PR_96),
-                        FieldPresence::Equals(PR_95),
+                        FieldPresence::Equals(PR_119),
+                        FieldPresence::Equals(PR_148),
+                        FieldPresence::Equals(PR_118),
+                        FieldPresence::Equals(PR_147),
+                        FieldPresence::Equals(PR_137),
+                        FieldPresence::Equals(PR_111),
+                        FieldPresence::Equals(PR_110),
+                        FieldPresence::Equals(PR_109),
+                        FieldPresence::Equals(PR_108),
                     ]),
                 ]),
             ]),
         ]),
     ]),
 ]);
-const PRESENCE_165: FieldPresence = FieldPresence::All(&[
+const PRESENCE_182: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
-        FieldPresence::Equals(PR_155),
-        FieldPresence::Equals(PR_156),
-        FieldPresence::Equals(PR_157),
-        FieldPresence::Equals(PR_158),
-        FieldPresence::Equals(PR_159),
-        FieldPresence::Equals(PR_160),
-        FieldPresence::Equals(PR_161),
-        FieldPresence::Equals(PR_162),
-        FieldPresence::Equals(PR_163),
-        FieldPresence::Equals(PR_164),
-        FieldPresence::Equals(PR_165),
-        FieldPresence::Equals(PR_166),
-        FieldPresence::Equals(PR_167),
         FieldPresence::Equals(PR_168),
         FieldPresence::Equals(PR_169),
         FieldPresence::Equals(PR_170),
@@ -1704,180 +1738,193 @@ const PRESENCE_165: FieldPresence = FieldPresence::All(&[
         FieldPresence::Equals(PR_184),
         FieldPresence::Equals(PR_185),
         FieldPresence::Equals(PR_186),
+        FieldPresence::Equals(PR_187),
+        FieldPresence::Equals(PR_188),
+        FieldPresence::Equals(PR_189),
+        FieldPresence::Equals(PR_190),
+        FieldPresence::Equals(PR_191),
+        FieldPresence::Equals(PR_192),
+        FieldPresence::Equals(PR_193),
+        FieldPresence::Equals(PR_194),
+        FieldPresence::Equals(PR_195),
+        FieldPresence::Equals(PR_196),
+        FieldPresence::Equals(PR_197),
+        FieldPresence::Equals(PR_198),
+        FieldPresence::Equals(PR_199),
     ]),
-    FieldPresence::All(&[FieldPresence::Equals(PR_191), FieldPresence::Equals(PR_192)]),
+    FieldPresence::All(&[FieldPresence::Equals(PR_204), FieldPresence::Equals(PR_205)]),
     FieldPresence::All(&[
         FieldPresence::Any(&[
             FieldPresence::Compare {
-                prerequisite: PR_137,
+                prerequisite: PR_150,
                 op: openxcvr_core::field_catalog::CompareOp::Lt,
             },
             FieldPresence::Compare {
-                prerequisite: PR_143,
+                prerequisite: PR_156,
                 op: openxcvr_core::field_catalog::CompareOp::Gt,
             },
         ]),
         FieldPresence::Compare {
-            prerequisite: PR_149,
+            prerequisite: PR_162,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
         FieldPresence::Compare {
-            prerequisite: PR_150,
+            prerequisite: PR_163,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
     ]),
     FieldPresence::All(&[
         FieldPresence::Compare {
-            prerequisite: PR_144,
+            prerequisite: PR_157,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
         FieldPresence::Compare {
-            prerequisite: PR_151,
+            prerequisite: PR_164,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
     ]),
     FieldPresence::Any(&[
         FieldPresence::Any(&[
-            FieldPresence::Equals(PR_124),
-            FieldPresence::Equals(PR_129),
-            FieldPresence::Equals(PR_130),
-            FieldPresence::Equals(PR_98),
-            FieldPresence::Equals(PR_97),
-            FieldPresence::Equals(PR_96),
-            FieldPresence::Equals(PR_95),
-            FieldPresence::Equals(PR_106),
-            FieldPresence::Equals(PR_135),
+            FieldPresence::Equals(PR_137),
+            FieldPresence::Equals(PR_142),
+            FieldPresence::Equals(PR_143),
+            FieldPresence::Equals(PR_111),
+            FieldPresence::Equals(PR_110),
+            FieldPresence::Equals(PR_109),
+            FieldPresence::Equals(PR_108),
+            FieldPresence::Equals(PR_119),
+            FieldPresence::Equals(PR_148),
         ]),
         FieldPresence::All(&[
             FieldPresence::Compare {
-                prerequisite: PR_145,
+                prerequisite: PR_158,
                 op: openxcvr_core::field_catalog::CompareOp::Ge,
             },
             FieldPresence::Compare {
-                prerequisite: PR_147,
+                prerequisite: PR_160,
                 op: openxcvr_core::field_catalog::CompareOp::Le,
             },
         ]),
     ]),
 ]);
-const PRESENCE_166: FieldPresence = FieldPresence::All(&[
+const PRESENCE_183: FieldPresence = FieldPresence::All(&[
     FieldPresence::All(&[
         FieldPresence::All(&[
-            FieldPresence::Equals(PR_193),
-            FieldPresence::Equals(PR_194),
-            FieldPresence::Equals(PR_195),
-            FieldPresence::Equals(PR_196),
-            FieldPresence::Equals(PR_197),
-            FieldPresence::Equals(PR_198),
-            FieldPresence::Equals(PR_199),
+            FieldPresence::Equals(PR_206),
+            FieldPresence::Equals(PR_207),
+            FieldPresence::Equals(PR_208),
+            FieldPresence::Equals(PR_209),
+            FieldPresence::Equals(PR_210),
+            FieldPresence::Equals(PR_211),
+            FieldPresence::Equals(PR_212),
+            FieldPresence::Equals(PR_213),
             FieldPresence::Equals(PR_200),
-            FieldPresence::Equals(PR_187),
-            FieldPresence::Equals(PR_188),
-            FieldPresence::Equals(PR_191),
-            FieldPresence::Equals(PR_192),
+            FieldPresence::Equals(PR_201),
+            FieldPresence::Equals(PR_204),
+            FieldPresence::Equals(PR_205),
         ]),
         FieldPresence::All(&[
             FieldPresence::Compare {
-                prerequisite: PR_201,
+                prerequisite: PR_214,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
             FieldPresence::Compare {
-                prerequisite: PR_190,
+                prerequisite: PR_203,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
             FieldPresence::Compare {
-                prerequisite: PR_202,
+                prerequisite: PR_215,
                 op: openxcvr_core::field_catalog::CompareOp::Ne,
             },
         ]),
     ]),
     FieldPresence::Any(&[
         FieldPresence::Any(&[
-            FieldPresence::Equals(PR_99),
-            FieldPresence::Equals(PR_100),
-            FieldPresence::Equals(PR_101),
-            FieldPresence::Equals(PR_102),
-            FieldPresence::Equals(PR_103),
-            FieldPresence::Equals(PR_104),
-            FieldPresence::Equals(PR_107),
-            FieldPresence::Equals(PR_108),
-            FieldPresence::Equals(PR_109),
-            FieldPresence::Equals(PR_110),
-            FieldPresence::Equals(PR_111),
             FieldPresence::Equals(PR_112),
             FieldPresence::Equals(PR_113),
             FieldPresence::Equals(PR_114),
             FieldPresence::Equals(PR_115),
             FieldPresence::Equals(PR_116),
             FieldPresence::Equals(PR_117),
-            FieldPresence::Equals(PR_118),
-            FieldPresence::Equals(PR_119),
             FieldPresence::Equals(PR_120),
             FieldPresence::Equals(PR_121),
             FieldPresence::Equals(PR_122),
+            FieldPresence::Equals(PR_123),
+            FieldPresence::Equals(PR_124),
             FieldPresence::Equals(PR_125),
             FieldPresence::Equals(PR_126),
             FieldPresence::Equals(PR_127),
             FieldPresence::Equals(PR_128),
+            FieldPresence::Equals(PR_129),
+            FieldPresence::Equals(PR_130),
             FieldPresence::Equals(PR_131),
             FieldPresence::Equals(PR_132),
             FieldPresence::Equals(PR_133),
-            FieldPresence::Equals(PR_94),
-            FieldPresence::Equals(PR_93),
-            FieldPresence::Equals(PR_92),
+            FieldPresence::Equals(PR_134),
+            FieldPresence::Equals(PR_135),
+            FieldPresence::Equals(PR_138),
+            FieldPresence::Equals(PR_139),
+            FieldPresence::Equals(PR_140),
+            FieldPresence::Equals(PR_141),
+            FieldPresence::Equals(PR_144),
+            FieldPresence::Equals(PR_145),
+            FieldPresence::Equals(PR_146),
+            FieldPresence::Equals(PR_107),
+            FieldPresence::Equals(PR_106),
+            FieldPresence::Equals(PR_105),
         ]),
         FieldPresence::Any(&[
             FieldPresence::All(&[
                 FieldPresence::Compare {
-                    prerequisite: PR_138,
+                    prerequisite: PR_151,
                     op: openxcvr_core::field_catalog::CompareOp::Ge,
                 },
                 FieldPresence::Compare {
-                    prerequisite: PR_143,
+                    prerequisite: PR_156,
                     op: openxcvr_core::field_catalog::CompareOp::Le,
                 },
             ]),
-            FieldPresence::Equals(PR_149),
+            FieldPresence::Equals(PR_162),
         ]),
     ]),
     FieldPresence::All(&[
         FieldPresence::Any(&[
             FieldPresence::Compare {
-                prerequisite: PR_145,
+                prerequisite: PR_158,
                 op: openxcvr_core::field_catalog::CompareOp::Lt,
             },
             FieldPresence::Compare {
-                prerequisite: PR_147,
+                prerequisite: PR_160,
                 op: openxcvr_core::field_catalog::CompareOp::Gt,
             },
         ]),
-        FieldPresence::Compare {
-            prerequisite: PR_137,
-            op: openxcvr_core::field_catalog::CompareOp::Ne,
-        },
-        FieldPresence::Compare {
-            prerequisite: PR_144,
-            op: openxcvr_core::field_catalog::CompareOp::Ne,
-        },
         FieldPresence::Compare {
             prerequisite: PR_150,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
         FieldPresence::Compare {
-            prerequisite: PR_151,
+            prerequisite: PR_157,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
         FieldPresence::Compare {
-            prerequisite: PR_148,
+            prerequisite: PR_163,
+            op: openxcvr_core::field_catalog::CompareOp::Ne,
+        },
+        FieldPresence::Compare {
+            prerequisite: PR_164,
+            op: openxcvr_core::field_catalog::CompareOp::Ne,
+        },
+        FieldPresence::Compare {
+            prerequisite: PR_161,
             op: openxcvr_core::field_catalog::CompareOp::Ne,
         },
         FieldPresence::Any(&[
             FieldPresence::Compare {
-                prerequisite: PR_152,
+                prerequisite: PR_165,
                 op: openxcvr_core::field_catalog::CompareOp::Lt,
             },
             FieldPresence::Compare {
-                prerequisite: PR_154,
+                prerequisite: PR_167,
                 op: openxcvr_core::field_catalog::CompareOp::Gt,
             },
         ]),
@@ -2395,6 +2442,27 @@ const ENTRIES_8: &[EnumEntry] = &[
 
 #[rustfmt::skip]
 const ENTRIES_9: &[EnumEntry] = &[
+    es("nm850_vcsel", 0, uv("vcsel_850nm"), None),
+    es("nm1310_vcsel", 1, uv("vcsel_1310nm"), None),
+    es("nm1550_vcsel", 2, uv("vcsel_1550nm"), None),
+    es("nm1310_fp_laser", 3, uv("fp_1310nm"), None),
+    es("nm1310_dfb_laser", 4, uv("dfb_1310nm"), None),
+    es("nm1550_dfb_laser", 5, uv("dfb_1550nm"), None),
+    es("nm1310_eml", 6, uv("eml_1310nm"), None),
+    es("nm1550_eml", 7, uv("eml_1550nm"), None),
+    es("others", 8, UNONE, None),
+    es("nm1490_dfb_laser", 9, uv("dfb_1490nm"), None),
+    es("passive_copper_unequalized", 10, uv("copper_unequalized"), None),
+    es("passive_copper_equalized", 11, uv("copper_passive_equalized"), None),
+    es("copper_near_far_limiting_active_equalizers", 12, uv("copper_limiting_active_near_far"), None),
+    es("copper_far_limiting_active_equalizers", 13, uv("copper_limiting_active_far"), None),
+    es("copper_near_limiting_active_equalizers", 14, uv("copper_limiting_active_near"), None),
+    es("copper_linear_active_equalizers", 15, uv("copper_linear_active"), None),
+    er("reserved_10_ff", 16, 255, UNONE, None),
+];
+
+#[rustfmt::skip]
+const ENTRIES_10: &[EnumEntry] = &[
     es("undefined", 0, UNONE, None),
     es("optical_interfaces_mmf", 1, uv("optical_mmf"), None),
     es("optical_interfaces_smf", 2, uv("optical_smf"), None),
@@ -2407,7 +2475,7 @@ const ENTRIES_9: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-const ENTRIES_10: &[EnumEntry] = &[
+const ENTRIES_11: &[EnumEntry] = &[
     es("reserved_0", 0, UNONE, None),
     es("module_low_pwr", 1, uv("low_power"), None),
     es("module_pwr_up", 2, uv("powering_up"), None),
@@ -2418,7 +2486,19 @@ const ENTRIES_10: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-const ENTRIES_11: &[EnumEntry] = &[
+const ENTRIES_12: &[EnumEntry] = &[
+    es("power_class_1", 0, None, None),
+    es("power_class_2", 1, None, None),
+    es("power_class_3", 2, None, None),
+    es("power_class_4", 3, None, None),
+    es("power_class_5", 4, None, None),
+    es("power_class_6", 5, None, None),
+    es("power_class_7", 6, None, None),
+    es("power_class_8", 7, None, None),
+];
+
+#[rustfmt::skip]
+const ENTRIES_13: &[EnumEntry] = &[
     es("multiplier_0p1", 0, None, Some(Factor::Bits(4591870180066957722))),
     es("multiplier_1", 1, None, Some(Factor::Integer(1))),
     es("multiplier_10", 2, None, Some(Factor::Integer(10))),
@@ -2426,13 +2506,13 @@ const ENTRIES_11: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-const ENTRIES_12: &[EnumEntry] = &[
+const ENTRIES_14: &[EnumEntry] = &[
     es("enabled", 0, None, None),
     es("disabled", 1, None, None),
 ];
 
 #[rustfmt::skip]
-const ENTRIES_13: &[EnumEntry] = &[
+const ENTRIES_15: &[EnumEntry] = &[
     es("reserved_0", 0, UNONE, None),
     es("dp_deactivated", 1, uv("deactivated"), None),
     es("dp_init", 2, uv("initializing"), None),
@@ -2445,7 +2525,30 @@ const ENTRIES_13: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-const ENTRIES_14: &[EnumEntry] = &[
+const ENTRIES_16: &[EnumEntry] = &[
+    es("nm850_vcsel", 0, uv("vcsel_850nm"), None),
+    es("nm1310_vcsel", 1, uv("vcsel_1310nm"), None),
+    es("nm1550_vcsel", 2, uv("vcsel_1550nm"), None),
+    es("nm1310_fp_laser", 3, uv("fp_1310nm"), None),
+    es("nm1310_dfb_laser", 4, uv("dfb_1310nm"), None),
+    es("nm1550_dfb_laser", 5, uv("dfb_1550nm"), None),
+    es("nm1310_eml", 6, uv("eml_1310nm"), None),
+    es("nm1550_eml", 7, uv("eml_1550nm"), None),
+    es("others", 8, UNONE, None),
+    es("nm1490_dfb_laser", 9, uv("dfb_1490nm"), None),
+    es("passive_copper_unequalized", 10, uv("copper_unequalized"), None),
+    es("passive_copper_equalized", 11, uv("copper_passive_equalized"), None),
+    es("copper_near_far_limiting_active_equalizers", 12, uv("copper_limiting_active_near_far"), None),
+    es("copper_far_limiting_active_equalizers", 13, uv("copper_limiting_active_far"), None),
+    es("copper_near_limiting_active_equalizers", 14, uv("copper_limiting_active_near"), None),
+    es("copper_linear_active_equalizers", 15, uv("copper_linear_active"), None),
+    es("c_band_tunable_laser", 16, uv("tunable_c_band"), None),
+    es("l_band_tunable_laser", 17, uv("tunable_l_band"), None),
+    er("reserved_12_ff", 18, 255, UNONE, None),
+];
+
+#[rustfmt::skip]
+const ENTRIES_17: &[EnumEntry] = &[
     es("reserved_0", 0, UNONE, None),
     es("module_low_pwr", 1, uv("low_power"), None),
     es("module_pwr_up", 2, uv("powering_up"), None),
@@ -2456,7 +2559,33 @@ const ENTRIES_14: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-const ENTRIES_15: &[EnumEntry] = &[
+const ENTRIES_18: &[EnumEntry] = &[
+    es("nm850_vcsel", 0, uv("vcsel_850nm"), None),
+    es("nm1310_vcsel", 1, uv("vcsel_1310nm"), None),
+    es("nm1550_vcsel", 2, uv("vcsel_1550nm"), None),
+    es("nm1310_fp_laser", 3, uv("fp_1310nm"), None),
+    es("nm1310_dfb_laser", 4, uv("dfb_1310nm"), None),
+    es("nm1550_dfb_laser", 5, uv("dfb_1550nm"), None),
+    es("nm1310_eml", 6, uv("eml_1310nm"), None),
+    es("nm1550_eml", 7, uv("eml_1550nm"), None),
+    es("others", 8, UNONE, None),
+    es("nm1490_dfb_laser", 9, uv("dfb_1490nm"), None),
+    es("passive_copper_unequalized", 10, uv("copper_unequalized"), None),
+    es("passive_copper_equalized", 11, uv("copper_passive_equalized"), None),
+    es("copper_near_far_limiting_active_equalizers", 12, uv("copper_limiting_active_near_far"), None),
+    es("copper_far_limiting_active_equalizers", 13, uv("copper_limiting_active_far"), None),
+    es("copper_near_limiting_active_equalizers", 14, uv("copper_limiting_active_near"), None),
+    es("copper_linear_active_equalizers_deprecated", 15, uv("copper_linear_active"), None),
+    es("c_band_tunable_laser", 16, uv("tunable_c_band"), None),
+    es("l_band_tunable_laser", 17, uv("tunable_l_band"), None),
+    es("copper_near_far_linear_active_equalizers", 18, uv("copper_linear_active_near_far"), None),
+    es("copper_far_linear_active_equalizers", 19, uv("copper_linear_active_far"), None),
+    es("copper_near_linear_active_equalizers", 20, uv("copper_linear_active_near"), None),
+    er("reserved_15_ff", 21, 255, UNONE, None),
+];
+
+#[rustfmt::skip]
+const ENTRIES_19: &[EnumEntry] = &[
     es("undefined", 0, UNONE, None),
     es("optical_interfaces_mmf", 1, uv("optical_mmf"), None),
     es("optical_interfaces_smf", 2, uv("optical_smf"), None),
@@ -2469,7 +2598,7 @@ const ENTRIES_15: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-const ENTRIES_16: &[EnumEntry] = &[
+const ENTRIES_20: &[EnumEntry] = &[
     es("nm850_vcsel", 0, uv("optical"), None),
     es("nm1310_vcsel", 1, uv("optical"), None),
     es("nm1550_vcsel", 2, uv("optical"), None),
@@ -2489,7 +2618,7 @@ const ENTRIES_16: &[EnumEntry] = &[
 ];
 
 #[rustfmt::skip]
-const ENTRIES_17: &[EnumEntry] = &[
+const ENTRIES_21: &[EnumEntry] = &[
     es("times_0_1m", 0, None, Some(Factor::Bits(4591870180066957722))),
     es("times_1m", 1, None, Some(Factor::Integer(1))),
     es("times_10m", 2, None, Some(Factor::Integer(10))),
@@ -2519,134 +2648,153 @@ const fn ev(
 
 #[rustfmt::skip]
 const EVIDENCE_0: &[Evidence] = &[
-    ev("single_mode", &PRESENCE_76, "optical_smf", "optical", true, false, None),
-    ev("multimode_50um", &PRESENCE_77, "optical_mmf", "optical", true, false, None),
-    ev("multimode_62_5um", &PRESENCE_78, "optical_mmf", "optical", true, false, None),
-    ev("video_coax", &PRESENCE_79, "copper", "copper", true, false, None),
-    ev("miniature_coax", &PRESENCE_80, "copper", "copper", true, false, None),
-    ev("twisted_pair", &PRESENCE_81, "copper", "copper", true, false, None),
-    ev("twin_axial_pair", &PRESENCE_82, "copper", "copper", true, false, None),
-    ev("base_10g_er", &PRESENCE_83, "optical_smf", "optical", false, false, None),
-    ev("base_10g_lrm", &PRESENCE_84, "optical_mmf", "optical", false, false, None),
-    ev("base_10g_lr", &PRESENCE_85, "optical_smf", "optical", false, false, None),
-    ev("base_10g_sr", &PRESENCE_86, "optical_mmf", "optical", false, false, None),
-    ev("infiniband_1x_sx", &PRESENCE_87, "optical_mmf", "optical", false, false, None),
-    ev("infiniband_1x_lx", &PRESENCE_88, "optical_smf", "optical", false, false, None),
-    ev("infiniband_1x_copper_active", &PRESENCE_89, "copper", "copper", false, false, Some(CableActivity::Active)),
-    ev("infiniband_1x_copper_passive", &PRESENCE_90, "copper", "copper", false, false, Some(CableActivity::Passive)),
-    ev("escon_mmf", &PRESENCE_91, "optical_mmf", "optical", false, false, None),
-    ev("escon_smf", &PRESENCE_92, "optical_smf", "optical", false, false, None),
-    ev("oc_192_sr", &PRESENCE_93, "optical", "optical", false, false, None),
-    ev("oc_48_lr", &PRESENCE_94, "optical_smf", "optical", false, false, None),
-    ev("oc_48_ir", &PRESENCE_95, "optical_smf", "optical", false, false, None),
-    ev("oc_48_sr", &PRESENCE_96, "optical", "optical", false, false, None),
-    ev("oc_12_smf_lr", &PRESENCE_97, "optical_smf", "optical", false, false, None),
-    ev("oc_12_smf_ir", &PRESENCE_98, "optical_smf", "optical", false, false, None),
-    ev("oc_12_sr", &PRESENCE_99, "optical", "optical", false, false, None),
-    ev("oc_3_smf_lr", &PRESENCE_100, "optical_smf", "optical", false, false, None),
-    ev("oc_3_smf_ir", &PRESENCE_101, "optical_smf", "optical", false, false, None),
-    ev("oc_3_sr", &PRESENCE_102, "optical", "optical", false, false, None),
-    ev("base_px", &PRESENCE_103, "optical", "optical", false, false, None),
-    ev("base_bx10", &PRESENCE_104, "optical", "optical", false, false, None),
-    ev("base_100_fx", &PRESENCE_105, "optical", "optical", false, false, None),
-    ev("base_100_lx_lx10", &PRESENCE_106, "optical", "optical", false, false, None),
-    ev("base_1000_t", &PRESENCE_107, "base_t", "base_t", false, false, None),
-    ev("base_1000_cx", &PRESENCE_108, "copper", "copper", false, false, None),
-    ev("base_1000_lx", &PRESENCE_109, "optical", "optical", false, false, None),
-    ev("base_1000_sx", &PRESENCE_110, "optical_mmf", "optical", false, false, None),
-    ev("shortwave_laser_linear_rx", &PRESENCE_111, "optical", "optical", false, false, None),
-    ev("longwave_laser_lc", &PRESENCE_112, "optical", "optical", false, false, None),
-    ev("electrical_inter_enclosure", &PRESENCE_113, "copper", "copper", false, false, None),
-    ev("electrical_intra_enclosure", &PRESENCE_114, "copper", "copper", false, false, None),
-    ev("shortwave_laser_wo_ofc", &PRESENCE_115, "optical", "optical", false, false, None),
-    ev("shortwave_laser_with_ofc", &PRESENCE_116, "optical", "optical", false, false, None),
-    ev("longwave_laser_ll", &PRESENCE_117, "optical", "optical", false, false, None),
-    ev("active_cable", &PRESENCE_118, "active_cable", "active_cable", false, true, Some(CableActivity::Active)),
-    ev("passive_cable", &PRESENCE_119, "copper", "copper", false, false, Some(CableActivity::Passive)),
-    ev("aoc_100g_ber_5e_5", &PRESENCE_120, "optical", "optical", false, false, Some(CableActivity::Active)),
-    ev("base_100g_sr4_or_25g_sr", &PRESENCE_121, "optical_mmf", "optical", false, false, None),
-    ev("base_100g_lr4_or_25g_lr", &PRESENCE_122, "optical_smf", "optical", false, false, None),
-    ev("base_100g_er4_or_25g_er", &PRESENCE_123, "optical_smf", "optical", false, false, None),
-    ev("base_100g_sr10", &PRESENCE_124, "optical_mmf", "optical", false, false, None),
-    ev("cwmd4_100g", &PRESENCE_125, "optical_smf", "optical", false, false, None),
-    ev("psm4_parallel_smf_100g", &PRESENCE_126, "optical_smf", "optical", false, false, None),
-    ev("acc_100g_ber_5e_5", &PRESENCE_127, "copper", "copper", false, false, Some(CableActivity::Active)),
-    ev("base_25g_cr_rs_fec", &PRESENCE_128, "copper", "copper", false, false, None),
-    ev("base_25g_cr_firecode_fec", &PRESENCE_129, "copper", "copper", false, false, None),
-    ev("base_25g_cr_no_fec", &PRESENCE_130, "copper", "copper", false, false, None),
-    ev("base_10g_t_sfi", &PRESENCE_131, "base_t", "base_t", false, false, None),
-    ev("clr4_100g", &PRESENCE_132, "optical", "optical", false, false, None),
-    ev("aoc_100g_ber_1e_12", &PRESENCE_133, "optical", "optical", false, false, Some(CableActivity::Active)),
-    ev("acc_100g_ber_1e_12", &PRESENCE_134, "copper", "copper", false, false, Some(CableActivity::Active)),
-    ev("base_10g_t_short_reach", &PRESENCE_135, "base_t", "base_t", false, false, None),
-    ev("base_5g_t", &PRESENCE_136, "base_t", "base_t", false, false, None),
-    ev("base_2_5g_t", &PRESENCE_137, "base_t", "base_t", false, false, None),
+    ev("nm850_vcsel", &PRESENCE_47, "vcsel_850nm", "vcsel_850nm", false, false, None),
+    ev("nm1310_vcsel", &PRESENCE_48, "vcsel_1310nm", "vcsel_1310nm", false, false, None),
+    ev("nm1550_vcsel", &PRESENCE_49, "vcsel_1550nm", "vcsel_1550nm", false, false, None),
+    ev("nm1310_fp", &PRESENCE_50, "fp_1310nm", "fp_1310nm", false, false, None),
+    ev("nm1310_dfb", &PRESENCE_51, "dfb_1310nm", "dfb_1310nm", false, false, None),
+    ev("nm1550_dfb", &PRESENCE_52, "dfb_1550nm", "dfb_1550nm", false, false, None),
+    ev("nm1310_eml", &PRESENCE_53, "eml_1310nm", "eml_1310nm", false, false, None),
+    ev("nm1550_eml", &PRESENCE_54, "eml_1550nm", "eml_1550nm", false, false, None),
+    ev("nm1490_dfb", &PRESENCE_55, "dfb_1490nm", "dfb_1490nm", false, false, None),
+    ev("copper_unequalized", &PRESENCE_56, "copper_unequalized", "copper_unequalized", false, false, None),
+    ev("copper_passive_equalized", &PRESENCE_57, "copper_passive_equalized", "copper_passive_equalized", false, false, None),
+    ev("copper_near_far_limiting_active_equalizers", &PRESENCE_58, "copper_limiting_active_near_far", "copper_limiting_active_near_far", false, false, None),
+    ev("copper_far_limiting_active_equalizers", &PRESENCE_59, "copper_limiting_active_far", "copper_limiting_active_far", false, false, None),
+    ev("copper_near_limiting_active_equalizers", &PRESENCE_60, "copper_limiting_active_near", "copper_limiting_active_near", false, false, None),
+    ev("copper_linear_active_equalizers", &PRESENCE_61, "copper_linear_active", "copper_linear_active", false, false, None),
 ];
 
 #[rustfmt::skip]
 const EVIDENCE_1: &[Evidence] = &[
-    ev("single_mode", &PRESENCE_76, "optical_smf", "optical", true, false, None),
-    ev("multimode_50um", &PRESENCE_77, "optical_mmf", "optical", true, false, None),
-    ev("multimode_62_5um", &PRESENCE_78, "optical_mmf", "optical", true, false, None),
-    ev("video_coax", &PRESENCE_79, "copper", "copper", true, false, None),
-    ev("miniature_coax", &PRESENCE_80, "copper", "copper", true, false, None),
-    ev("twisted_pair", &PRESENCE_81, "copper", "copper", true, false, None),
-    ev("twin_axial_pair", &PRESENCE_82, "copper", "copper", true, false, None),
-    ev("base_10g_er", &PRESENCE_83, "optical_smf", "optical", false, false, None),
-    ev("base_10g_lrm", &PRESENCE_84, "optical_mmf", "optical", false, false, None),
-    ev("base_10g_lr", &PRESENCE_85, "optical_smf", "optical", false, false, None),
-    ev("base_10g_sr", &PRESENCE_86, "optical_mmf", "optical", false, false, None),
-    ev("infiniband_1x_sx", &PRESENCE_87, "optical_mmf", "optical", false, false, None),
-    ev("infiniband_1x_lx", &PRESENCE_88, "optical_smf", "optical", false, false, None),
-    ev("infiniband_1x_copper_active", &PRESENCE_89, "copper", "copper", false, false, Some(CableActivity::Active)),
-    ev("infiniband_1x_copper_passive", &PRESENCE_90, "copper", "copper", false, false, Some(CableActivity::Passive)),
-    ev("escon_mmf", &PRESENCE_91, "optical_mmf", "optical", false, false, None),
-    ev("escon_smf", &PRESENCE_92, "optical_smf", "optical", false, false, None),
-    ev("oc_192_sr", &PRESENCE_93, "optical", "optical", false, false, None),
-    ev("oc_48_lr", &PRESENCE_94, "optical_smf", "optical", false, false, None),
-    ev("oc_48_ir", &PRESENCE_95, "optical_smf", "optical", false, false, None),
-    ev("oc_48_sr", &PRESENCE_96, "optical", "optical", false, false, None),
-    ev("oc_12_smf_lr", &PRESENCE_97, "optical_smf", "optical", false, false, None),
-    ev("oc_12_smf_ir", &PRESENCE_98, "optical_smf", "optical", false, false, None),
-    ev("oc_12_sr", &PRESENCE_99, "optical", "optical", false, false, None),
-    ev("oc_3_smf_lr", &PRESENCE_100, "optical_smf", "optical", false, false, None),
-    ev("oc_3_smf_ir", &PRESENCE_101, "optical_smf", "optical", false, false, None),
-    ev("oc_3_sr", &PRESENCE_102, "optical", "optical", false, false, None),
-    ev("base_px", &PRESENCE_103, "optical", "optical", false, false, None),
-    ev("base_bx10", &PRESENCE_104, "optical", "optical", false, false, None),
-    ev("base_100_fx", &PRESENCE_105, "optical", "optical", false, false, None),
-    ev("base_100_lx_lx10", &PRESENCE_106, "optical", "optical", false, false, None),
-    ev("base_1000_t", &PRESENCE_107, "base_t", "base_t", false, false, None),
-    ev("base_1000_cx", &PRESENCE_108, "copper", "copper", false, false, None),
-    ev("base_1000_lx", &PRESENCE_109, "optical", "optical", false, false, None),
-    ev("base_1000_sx", &PRESENCE_110, "optical_mmf", "optical", false, false, None),
-    ev("shortwave_laser_linear_rx", &PRESENCE_111, "optical", "optical", false, false, None),
-    ev("longwave_laser_lc", &PRESENCE_112, "optical", "optical", false, false, None),
-    ev("electrical_inter_enclosure", &PRESENCE_113, "copper", "copper", false, false, None),
-    ev("electrical_intra_enclosure", &PRESENCE_114, "copper", "copper", false, false, None),
-    ev("shortwave_laser_wo_ofc", &PRESENCE_115, "optical", "optical", false, false, None),
-    ev("shortwave_laser_with_ofc", &PRESENCE_116, "optical", "optical", false, false, None),
-    ev("longwave_laser_ll", &PRESENCE_117, "optical", "optical", false, false, None),
-    ev("active_cable", &PRESENCE_118, "active_cable", "active_cable", false, true, Some(CableActivity::Active)),
-    ev("passive_cable", &PRESENCE_119, "copper", "copper", false, false, Some(CableActivity::Passive)),
-    ev("aoc_100g_ber_5e_5", &PRESENCE_145, "optical", "optical", false, false, Some(CableActivity::Active)),
-    ev("base_100g_sr4_or_25g_sr", &PRESENCE_146, "optical_mmf", "optical", false, false, None),
-    ev("base_100g_lr4_or_25g_lr", &PRESENCE_147, "optical_smf", "optical", false, false, None),
-    ev("base_100g_er4_or_25g_er", &PRESENCE_148, "optical_smf", "optical", false, false, None),
-    ev("base_100g_sr10", &PRESENCE_149, "optical_mmf", "optical", false, false, None),
-    ev("cwmd4_100g", &PRESENCE_150, "optical_smf", "optical", false, false, None),
-    ev("psm4_parallel_smf_100g", &PRESENCE_151, "optical_smf", "optical", false, false, None),
-    ev("acc_100g_ber_5e_5", &PRESENCE_152, "copper", "copper", false, false, Some(CableActivity::Active)),
-    ev("base_25g_cr_rs_fec", &PRESENCE_153, "copper", "copper", false, false, None),
-    ev("base_25g_cr_firecode_fec", &PRESENCE_154, "copper", "copper", false, false, None),
-    ev("base_25g_cr_no_fec", &PRESENCE_155, "copper", "copper", false, false, None),
-    ev("base_10g_t_sfi", &PRESENCE_156, "base_t", "base_t", false, false, None),
-    ev("clr4_100g", &PRESENCE_157, "optical", "optical", false, false, None),
-    ev("aoc_100g_ber_1e_12", &PRESENCE_158, "optical", "optical", false, false, Some(CableActivity::Active)),
-    ev("acc_100g_ber_1e_12", &PRESENCE_159, "copper", "copper", false, false, Some(CableActivity::Active)),
-    ev("base_10g_t_short_reach", &PRESENCE_160, "base_t", "base_t", false, false, None),
-    ev("base_5g_t", &PRESENCE_161, "base_t", "base_t", false, false, None),
-    ev("base_2_5g_t", &PRESENCE_162, "base_t", "base_t", false, false, None),
+    ev("single_mode", &PRESENCE_93, "optical_smf", "optical", true, false, None),
+    ev("multimode_50um", &PRESENCE_94, "optical_mmf", "optical", true, false, None),
+    ev("multimode_62_5um", &PRESENCE_95, "optical_mmf", "optical", true, false, None),
+    ev("video_coax", &PRESENCE_96, "copper", "copper", true, false, None),
+    ev("miniature_coax", &PRESENCE_97, "copper", "copper", true, false, None),
+    ev("twisted_pair", &PRESENCE_98, "copper", "copper", true, false, None),
+    ev("twin_axial_pair", &PRESENCE_99, "copper", "copper", true, false, None),
+    ev("base_10g_er", &PRESENCE_100, "optical_smf", "optical", false, false, None),
+    ev("base_10g_lrm", &PRESENCE_101, "optical_mmf", "optical", false, false, None),
+    ev("base_10g_lr", &PRESENCE_102, "optical_smf", "optical", false, false, None),
+    ev("base_10g_sr", &PRESENCE_103, "optical_mmf", "optical", false, false, None),
+    ev("infiniband_1x_sx", &PRESENCE_104, "optical_mmf", "optical", false, false, None),
+    ev("infiniband_1x_lx", &PRESENCE_105, "optical_smf", "optical", false, false, None),
+    ev("infiniband_1x_copper_active", &PRESENCE_106, "copper", "copper", false, false, Some(CableActivity::Active)),
+    ev("infiniband_1x_copper_passive", &PRESENCE_107, "copper", "copper", false, false, Some(CableActivity::Passive)),
+    ev("escon_mmf", &PRESENCE_108, "optical_mmf", "optical", false, false, None),
+    ev("escon_smf", &PRESENCE_109, "optical_smf", "optical", false, false, None),
+    ev("oc_192_sr", &PRESENCE_110, "optical", "optical", false, false, None),
+    ev("oc_48_lr", &PRESENCE_111, "optical_smf", "optical", false, false, None),
+    ev("oc_48_ir", &PRESENCE_112, "optical_smf", "optical", false, false, None),
+    ev("oc_48_sr", &PRESENCE_113, "optical", "optical", false, false, None),
+    ev("oc_12_smf_lr", &PRESENCE_114, "optical_smf", "optical", false, false, None),
+    ev("oc_12_smf_ir", &PRESENCE_115, "optical_smf", "optical", false, false, None),
+    ev("oc_12_sr", &PRESENCE_116, "optical", "optical", false, false, None),
+    ev("oc_3_smf_lr", &PRESENCE_117, "optical_smf", "optical", false, false, None),
+    ev("oc_3_smf_ir", &PRESENCE_118, "optical_smf", "optical", false, false, None),
+    ev("oc_3_sr", &PRESENCE_119, "optical", "optical", false, false, None),
+    ev("base_px", &PRESENCE_120, "optical", "optical", false, false, None),
+    ev("base_bx10", &PRESENCE_121, "optical", "optical", false, false, None),
+    ev("base_100_fx", &PRESENCE_122, "optical", "optical", false, false, None),
+    ev("base_100_lx_lx10", &PRESENCE_123, "optical", "optical", false, false, None),
+    ev("base_1000_t", &PRESENCE_124, "base_t", "base_t", false, false, None),
+    ev("base_1000_cx", &PRESENCE_125, "copper", "copper", false, false, None),
+    ev("base_1000_lx", &PRESENCE_126, "optical", "optical", false, false, None),
+    ev("base_1000_sx", &PRESENCE_127, "optical_mmf", "optical", false, false, None),
+    ev("shortwave_laser_linear_rx", &PRESENCE_128, "optical", "optical", false, false, None),
+    ev("longwave_laser_lc", &PRESENCE_129, "optical", "optical", false, false, None),
+    ev("electrical_inter_enclosure", &PRESENCE_130, "copper", "copper", false, false, None),
+    ev("electrical_intra_enclosure", &PRESENCE_131, "copper", "copper", false, false, None),
+    ev("shortwave_laser_wo_ofc", &PRESENCE_132, "optical", "optical", false, false, None),
+    ev("shortwave_laser_with_ofc", &PRESENCE_133, "optical", "optical", false, false, None),
+    ev("longwave_laser_ll", &PRESENCE_134, "optical", "optical", false, false, None),
+    ev("active_cable", &PRESENCE_135, "active_cable", "active_cable", false, true, Some(CableActivity::Active)),
+    ev("passive_cable", &PRESENCE_136, "copper", "copper", false, false, Some(CableActivity::Passive)),
+    ev("aoc_100g_ber_5e_5", &PRESENCE_137, "optical", "optical", false, false, Some(CableActivity::Active)),
+    ev("base_100g_sr4_or_25g_sr", &PRESENCE_138, "optical_mmf", "optical", false, false, None),
+    ev("base_100g_lr4_or_25g_lr", &PRESENCE_139, "optical_smf", "optical", false, false, None),
+    ev("base_100g_er4_or_25g_er", &PRESENCE_140, "optical_smf", "optical", false, false, None),
+    ev("base_100g_sr10", &PRESENCE_141, "optical_mmf", "optical", false, false, None),
+    ev("cwmd4_100g", &PRESENCE_142, "optical_smf", "optical", false, false, None),
+    ev("psm4_parallel_smf_100g", &PRESENCE_143, "optical_smf", "optical", false, false, None),
+    ev("acc_100g_ber_5e_5", &PRESENCE_144, "copper", "copper", false, false, Some(CableActivity::Active)),
+    ev("base_25g_cr_rs_fec", &PRESENCE_145, "copper", "copper", false, false, None),
+    ev("base_25g_cr_firecode_fec", &PRESENCE_146, "copper", "copper", false, false, None),
+    ev("base_25g_cr_no_fec", &PRESENCE_147, "copper", "copper", false, false, None),
+    ev("base_10g_t_sfi", &PRESENCE_148, "base_t", "base_t", false, false, None),
+    ev("clr4_100g", &PRESENCE_149, "optical", "optical", false, false, None),
+    ev("aoc_100g_ber_1e_12", &PRESENCE_150, "optical", "optical", false, false, Some(CableActivity::Active)),
+    ev("acc_100g_ber_1e_12", &PRESENCE_151, "copper", "copper", false, false, Some(CableActivity::Active)),
+    ev("base_10g_t_short_reach", &PRESENCE_152, "base_t", "base_t", false, false, None),
+    ev("base_5g_t", &PRESENCE_153, "base_t", "base_t", false, false, None),
+    ev("base_2_5g_t", &PRESENCE_154, "base_t", "base_t", false, false, None),
+];
+
+#[rustfmt::skip]
+const EVIDENCE_2: &[Evidence] = &[
+    ev("single_mode", &PRESENCE_93, "optical_smf", "optical", true, false, None),
+    ev("multimode_50um", &PRESENCE_94, "optical_mmf", "optical", true, false, None),
+    ev("multimode_62_5um", &PRESENCE_95, "optical_mmf", "optical", true, false, None),
+    ev("video_coax", &PRESENCE_96, "copper", "copper", true, false, None),
+    ev("miniature_coax", &PRESENCE_97, "copper", "copper", true, false, None),
+    ev("twisted_pair", &PRESENCE_98, "copper", "copper", true, false, None),
+    ev("twin_axial_pair", &PRESENCE_99, "copper", "copper", true, false, None),
+    ev("base_10g_er", &PRESENCE_100, "optical_smf", "optical", false, false, None),
+    ev("base_10g_lrm", &PRESENCE_101, "optical_mmf", "optical", false, false, None),
+    ev("base_10g_lr", &PRESENCE_102, "optical_smf", "optical", false, false, None),
+    ev("base_10g_sr", &PRESENCE_103, "optical_mmf", "optical", false, false, None),
+    ev("infiniband_1x_sx", &PRESENCE_104, "optical_mmf", "optical", false, false, None),
+    ev("infiniband_1x_lx", &PRESENCE_105, "optical_smf", "optical", false, false, None),
+    ev("infiniband_1x_copper_active", &PRESENCE_106, "copper", "copper", false, false, Some(CableActivity::Active)),
+    ev("infiniband_1x_copper_passive", &PRESENCE_107, "copper", "copper", false, false, Some(CableActivity::Passive)),
+    ev("escon_mmf", &PRESENCE_108, "optical_mmf", "optical", false, false, None),
+    ev("escon_smf", &PRESENCE_109, "optical_smf", "optical", false, false, None),
+    ev("oc_192_sr", &PRESENCE_110, "optical", "optical", false, false, None),
+    ev("oc_48_lr", &PRESENCE_111, "optical_smf", "optical", false, false, None),
+    ev("oc_48_ir", &PRESENCE_112, "optical_smf", "optical", false, false, None),
+    ev("oc_48_sr", &PRESENCE_113, "optical", "optical", false, false, None),
+    ev("oc_12_smf_lr", &PRESENCE_114, "optical_smf", "optical", false, false, None),
+    ev("oc_12_smf_ir", &PRESENCE_115, "optical_smf", "optical", false, false, None),
+    ev("oc_12_sr", &PRESENCE_116, "optical", "optical", false, false, None),
+    ev("oc_3_smf_lr", &PRESENCE_117, "optical_smf", "optical", false, false, None),
+    ev("oc_3_smf_ir", &PRESENCE_118, "optical_smf", "optical", false, false, None),
+    ev("oc_3_sr", &PRESENCE_119, "optical", "optical", false, false, None),
+    ev("base_px", &PRESENCE_120, "optical", "optical", false, false, None),
+    ev("base_bx10", &PRESENCE_121, "optical", "optical", false, false, None),
+    ev("base_100_fx", &PRESENCE_122, "optical", "optical", false, false, None),
+    ev("base_100_lx_lx10", &PRESENCE_123, "optical", "optical", false, false, None),
+    ev("base_1000_t", &PRESENCE_124, "base_t", "base_t", false, false, None),
+    ev("base_1000_cx", &PRESENCE_125, "copper", "copper", false, false, None),
+    ev("base_1000_lx", &PRESENCE_126, "optical", "optical", false, false, None),
+    ev("base_1000_sx", &PRESENCE_127, "optical_mmf", "optical", false, false, None),
+    ev("shortwave_laser_linear_rx", &PRESENCE_128, "optical", "optical", false, false, None),
+    ev("longwave_laser_lc", &PRESENCE_129, "optical", "optical", false, false, None),
+    ev("electrical_inter_enclosure", &PRESENCE_130, "copper", "copper", false, false, None),
+    ev("electrical_intra_enclosure", &PRESENCE_131, "copper", "copper", false, false, None),
+    ev("shortwave_laser_wo_ofc", &PRESENCE_132, "optical", "optical", false, false, None),
+    ev("shortwave_laser_with_ofc", &PRESENCE_133, "optical", "optical", false, false, None),
+    ev("longwave_laser_ll", &PRESENCE_134, "optical", "optical", false, false, None),
+    ev("active_cable", &PRESENCE_135, "active_cable", "active_cable", false, true, Some(CableActivity::Active)),
+    ev("passive_cable", &PRESENCE_136, "copper", "copper", false, false, Some(CableActivity::Passive)),
+    ev("aoc_100g_ber_5e_5", &PRESENCE_162, "optical", "optical", false, false, Some(CableActivity::Active)),
+    ev("base_100g_sr4_or_25g_sr", &PRESENCE_163, "optical_mmf", "optical", false, false, None),
+    ev("base_100g_lr4_or_25g_lr", &PRESENCE_164, "optical_smf", "optical", false, false, None),
+    ev("base_100g_er4_or_25g_er", &PRESENCE_165, "optical_smf", "optical", false, false, None),
+    ev("base_100g_sr10", &PRESENCE_166, "optical_mmf", "optical", false, false, None),
+    ev("cwmd4_100g", &PRESENCE_167, "optical_smf", "optical", false, false, None),
+    ev("psm4_parallel_smf_100g", &PRESENCE_168, "optical_smf", "optical", false, false, None),
+    ev("acc_100g_ber_5e_5", &PRESENCE_169, "copper", "copper", false, false, Some(CableActivity::Active)),
+    ev("base_25g_cr_rs_fec", &PRESENCE_170, "copper", "copper", false, false, None),
+    ev("base_25g_cr_firecode_fec", &PRESENCE_171, "copper", "copper", false, false, None),
+    ev("base_25g_cr_no_fec", &PRESENCE_172, "copper", "copper", false, false, None),
+    ev("base_10g_t_sfi", &PRESENCE_173, "base_t", "base_t", false, false, None),
+    ev("clr4_100g", &PRESENCE_174, "optical", "optical", false, false, None),
+    ev("aoc_100g_ber_1e_12", &PRESENCE_175, "optical", "optical", false, false, Some(CableActivity::Active)),
+    ev("acc_100g_ber_1e_12", &PRESENCE_176, "copper", "copper", false, false, Some(CableActivity::Active)),
+    ev("base_10g_t_short_reach", &PRESENCE_177, "base_t", "base_t", false, false, None),
+    ev("base_5g_t", &PRESENCE_178, "base_t", "base_t", false, false, None),
+    ev("base_2_5g_t", &PRESENCE_179, "base_t", "base_t", false, false, None),
 ];
 
 #[rustfmt::skip]
@@ -2677,6 +2825,7 @@ const fn bind(concept: Concept, page_id: &'static str, field: &'static str) -> B
         alternative: false,
         omit_raw: &[],
         omit_storage_byte: None,
+        count_offset: 0,
         cmis_smf: None,
         evidence: &[],
         entries: &[],
@@ -2768,687 +2917,713 @@ const B39: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::LowPowerCo
 #[rustfmt::skip]
 const B40: Binding = bind(Concept::MaxPowerW, "CmisPage00hAdministrative", "max_power");
 #[rustfmt::skip]
-const B41: Binding = Binding { entries: ENTRIES_9, ..bind(Concept::MediaType, "CmisLowerMemory", "media_type") };
+const B41: Binding = Binding { entries: ENTRIES_9, ..bind(Concept::MediaTechnology, "CmisPage00hAdministrative", "media_interface_technology") };
 #[rustfmt::skip]
-const B42: Binding = Binding { entries: ENTRIES_10, ..bind(Concept::ModuleState, "CmisLowerMemory", "module_state") };
+const B42: Binding = Binding { entries: ENTRIES_10, ..bind(Concept::MediaType, "CmisLowerMemory", "media_type") };
 #[rustfmt::skip]
-const B43: Binding = bind(Concept::PartNumber, "CmisPage00hAdministrative", "vendor_pn");
+const B43: Binding = Binding { entries: ENTRIES_11, ..bind(Concept::ModuleState, "CmisLowerMemory", "module_state") };
 #[rustfmt::skip]
-const B44: Binding = Binding { role: Some(Role::Scale), presence: &PRESENCE_11, entries: ENTRIES_11, ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "length_multiplier") };
+const B44: Binding = bind(Concept::PartNumber, "CmisPage00hAdministrative", "vendor_pn");
 #[rustfmt::skip]
-const B45: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_11, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_storage_byte: Some(255), ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "base_length") };
+const B45: Binding = Binding { count_offset: 1, entries: ENTRIES_12, ..bind(Concept::PowerClass, "CmisPage00hAdministrative", "module_power_class") };
 #[rustfmt::skip]
-const B46: Binding = Binding { presence: &PRESENCE_12, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::ReachOm2, "CmisPage01hAdvertising", "length_om2") };
+const B46: Binding = Binding { role: Some(Role::Scale), presence: &PRESENCE_11, entries: ENTRIES_13, ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "length_multiplier") };
 #[rustfmt::skip]
-const B47: Binding = Binding { presence: &PRESENCE_12, lsb: Some(BindingLsb { num: 2, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::ReachOm3, "CmisPage01hAdvertising", "length_om3") };
+const B47: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_11, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_storage_byte: Some(255), ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "base_length") };
 #[rustfmt::skip]
-const B48: Binding = Binding { presence: &PRESENCE_12, lsb: Some(BindingLsb { num: 2, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::ReachOm4, "CmisPage01hAdvertising", "length_om4") };
+const B48: Binding = Binding { presence: &PRESENCE_12, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::ReachOm2, "CmisPage01hAdvertising", "length_om2") };
 #[rustfmt::skip]
-const B49: Binding = Binding { presence: &PRESENCE_12, lsb: Some(BindingLsb { num: 2, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::ReachOm5, "CmisPage01hAdvertising", "length_om5") };
+const B49: Binding = Binding { presence: &PRESENCE_12, lsb: Some(BindingLsb { num: 2, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::ReachOm3, "CmisPage01hAdvertising", "length_om3") };
 #[rustfmt::skip]
-const B50: Binding = Binding { presence: &PRESENCE_13, cmis_smf: Some(CmisSmfLength { factors_m: &[100, 1000], extension: None }), ..bind(Concept::ReachSmf, "CmisPage01hAdvertising", "base_length_smf") };
+const B50: Binding = Binding { presence: &PRESENCE_12, lsb: Some(BindingLsb { num: 2, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::ReachOm4, "CmisPage01hAdvertising", "length_om4") };
 #[rustfmt::skip]
-const B51: Binding = Binding { presence: &PRESENCE_6, ..bind(Concept::RxCdrLol, "CmisPage11hLaneStatus", "cdr_lol_flag_rx") };
+const B51: Binding = Binding { presence: &PRESENCE_12, lsb: Some(BindingLsb { num: 2, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::ReachOm5, "CmisPage01hAdvertising", "length_om5") };
 #[rustfmt::skip]
-const B52: Binding = Binding { presence: &PRESENCE_7, ..bind(Concept::RxLos, "CmisPage11hLaneStatus", "los_flag_rx") };
+const B52: Binding = Binding { presence: &PRESENCE_13, cmis_smf: Some(CmisSmfLength { factors_m: &[100, 1000], extension: None }), ..bind(Concept::ReachSmf, "CmisPage01hAdvertising", "base_length_smf") };
 #[rustfmt::skip]
-const B53: Binding = Binding { presence: &PRESENCE_14, ..bind(Concept::RxPowerDbm, "CmisPage11hLaneStatus", "optical_power_rx") };
+const B53: Binding = Binding { presence: &PRESENCE_14, ..bind(Concept::RxCdrBypassSupported, "CmisPage01hAdvertising", "rx_cdr_bypass_control_supported") };
 #[rustfmt::skip]
-const B54: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_15, ..bind(Concept::RxPowerDbmHealthHighAlarm, "CmisPage02hThresholds", "optical_power_rx_threshold") };
+const B54: Binding = Binding { presence: &PRESENCE_6, ..bind(Concept::RxCdrLol, "CmisPage11hLaneStatus", "cdr_lol_flag_rx") };
 #[rustfmt::skip]
-const B55: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_15, ..bind(Concept::RxPowerDbmHealthHighWarning, "CmisPage02hThresholds", "optical_power_rx_threshold") };
+const B55: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::RxCdrSupported, "CmisPage01hAdvertising", "rx_cdr_supported") };
 #[rustfmt::skip]
-const B56: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_15, ..bind(Concept::RxPowerDbmHealthLowAlarm, "CmisPage02hThresholds", "optical_power_rx_threshold") };
+const B56: Binding = Binding { presence: &PRESENCE_7, ..bind(Concept::RxLos, "CmisPage11hLaneStatus", "los_flag_rx") };
 #[rustfmt::skip]
-const B57: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_15, ..bind(Concept::RxPowerDbmHealthLowWarning, "CmisPage02hThresholds", "optical_power_rx_threshold") };
+const B57: Binding = Binding { presence: &PRESENCE_15, ..bind(Concept::RxPowerDbm, "CmisPage11hLaneStatus", "optical_power_rx") };
 #[rustfmt::skip]
-const B58: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::RxPowerHighAlarmFlag, "CmisPage11hLaneStatus", "optical_power_high_alarm_flag_rx") };
+const B58: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_16, ..bind(Concept::RxPowerDbmHealthHighAlarm, "CmisPage02hThresholds", "optical_power_rx_threshold") };
 #[rustfmt::skip]
-const B59: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::RxPowerHighWarningFlag, "CmisPage11hLaneStatus", "optical_power_high_warning_flag_rx") };
+const B59: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_16, ..bind(Concept::RxPowerDbmHealthHighWarning, "CmisPage02hThresholds", "optical_power_rx_threshold") };
 #[rustfmt::skip]
-const B60: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::RxPowerLowAlarmFlag, "CmisPage11hLaneStatus", "optical_power_low_alarm_flag_rx") };
+const B60: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_16, ..bind(Concept::RxPowerDbmHealthLowAlarm, "CmisPage02hThresholds", "optical_power_rx_threshold") };
 #[rustfmt::skip]
-const B61: Binding = Binding { presence: &PRESENCE_16, ..bind(Concept::RxPowerLowWarningFlag, "CmisPage11hLaneStatus", "optical_power_low_warning_flag_rx") };
+const B61: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_16, ..bind(Concept::RxPowerDbmHealthLowWarning, "CmisPage02hThresholds", "optical_power_rx_threshold") };
 #[rustfmt::skip]
-const B62: Binding = bind(Concept::SerialNumber, "CmisPage00hAdministrative", "vendor_sn");
+const B62: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::RxPowerHighAlarmFlag, "CmisPage11hLaneStatus", "optical_power_high_alarm_flag_rx") };
 #[rustfmt::skip]
-const B63: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::SoftwareResetControl, "CmisLowerMemory", "software_reset") };
+const B63: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::RxPowerHighWarningFlag, "CmisPage11hLaneStatus", "optical_power_high_warning_flag_rx") };
 #[rustfmt::skip]
-const B64: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageHighAlarmFlag, "CmisLowerMemory", "vcc_mon_high_alarm_flag") };
+const B64: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::RxPowerLowAlarmFlag, "CmisPage11hLaneStatus", "optical_power_low_alarm_flag_rx") };
 #[rustfmt::skip]
-const B65: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageHighWarningFlag, "CmisLowerMemory", "vcc_mon_high_warning_flag") };
+const B65: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::RxPowerLowWarningFlag, "CmisPage11hLaneStatus", "optical_power_low_warning_flag_rx") };
 #[rustfmt::skip]
-const B66: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageLowAlarmFlag, "CmisLowerMemory", "vcc_mon_low_alarm_flag") };
+const B66: Binding = bind(Concept::SerialNumber, "CmisPage00hAdministrative", "vendor_sn");
 #[rustfmt::skip]
-const B67: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageLowWarningFlag, "CmisLowerMemory", "vcc_mon_low_warning_flag") };
+const B67: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::SoftwareResetControl, "CmisLowerMemory", "software_reset") };
 #[rustfmt::skip]
-const B68: Binding = Binding { presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageV, "CmisLowerMemory", "vcc_mon_voltage") };
+const B68: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::SupplyVoltageHighAlarmFlag, "CmisLowerMemory", "vcc_mon_high_alarm_flag") };
 #[rustfmt::skip]
-const B69: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageVHealthHighAlarm, "CmisPage02hThresholds", "vcc_mon_threshold") };
+const B69: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::SupplyVoltageHighWarningFlag, "CmisLowerMemory", "vcc_mon_high_warning_flag") };
 #[rustfmt::skip]
-const B70: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageVHealthHighWarning, "CmisPage02hThresholds", "vcc_mon_threshold") };
+const B70: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::SupplyVoltageLowAlarmFlag, "CmisLowerMemory", "vcc_mon_low_alarm_flag") };
 #[rustfmt::skip]
-const B71: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageVHealthLowAlarm, "CmisPage02hThresholds", "vcc_mon_threshold") };
+const B71: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::SupplyVoltageLowWarningFlag, "CmisLowerMemory", "vcc_mon_low_warning_flag") };
 #[rustfmt::skip]
-const B72: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_17, ..bind(Concept::SupplyVoltageVHealthLowWarning, "CmisPage02hThresholds", "vcc_mon_threshold") };
+const B72: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::SupplyVoltageV, "CmisLowerMemory", "vcc_mon_voltage") };
 #[rustfmt::skip]
-const B73: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::TemperatureC, "CmisLowerMemory", "temp_mon_value") };
+const B73: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_18, ..bind(Concept::SupplyVoltageVHealthHighAlarm, "CmisPage02hThresholds", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B74: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_18, ..bind(Concept::TemperatureCHealthHighAlarm, "CmisPage02hThresholds", "temp_mon_threshold") };
+const B74: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_18, ..bind(Concept::SupplyVoltageVHealthHighWarning, "CmisPage02hThresholds", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B75: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_18, ..bind(Concept::TemperatureCHealthHighWarning, "CmisPage02hThresholds", "temp_mon_threshold") };
+const B75: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_18, ..bind(Concept::SupplyVoltageVHealthLowAlarm, "CmisPage02hThresholds", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B76: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_18, ..bind(Concept::TemperatureCHealthLowAlarm, "CmisPage02hThresholds", "temp_mon_threshold") };
+const B76: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_18, ..bind(Concept::SupplyVoltageVHealthLowWarning, "CmisPage02hThresholds", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B77: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_18, ..bind(Concept::TemperatureCHealthLowWarning, "CmisPage02hThresholds", "temp_mon_threshold") };
+const B77: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TemperatureC, "CmisLowerMemory", "temp_mon_value") };
 #[rustfmt::skip]
-const B78: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::TemperatureHighAlarmFlag, "CmisLowerMemory", "temp_mon_high_alarm_flag") };
+const B78: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_19, ..bind(Concept::TemperatureCHealthHighAlarm, "CmisPage02hThresholds", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B79: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::TemperatureHighWarningFlag, "CmisLowerMemory", "temp_mon_high_warning_flag") };
+const B79: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_19, ..bind(Concept::TemperatureCHealthHighWarning, "CmisPage02hThresholds", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B80: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::TemperatureLowAlarmFlag, "CmisLowerMemory", "temp_mon_low_alarm_flag") };
+const B80: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_19, ..bind(Concept::TemperatureCHealthLowAlarm, "CmisPage02hThresholds", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B81: Binding = Binding { presence: &PRESENCE_18, ..bind(Concept::TemperatureLowWarningFlag, "CmisLowerMemory", "temp_mon_low_warning_flag") };
+const B81: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_19, ..bind(Concept::TemperatureCHealthLowWarning, "CmisPage02hThresholds", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B82: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TxBiasHighAlarmFlag, "CmisPage11hLaneStatus", "laser_bias_high_alarm_flag_tx") };
+const B82: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TemperatureHighAlarmFlag, "CmisLowerMemory", "temp_mon_high_alarm_flag") };
 #[rustfmt::skip]
-const B83: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TxBiasHighWarningFlag, "CmisPage11hLaneStatus", "laser_bias_high_warning_flag_tx") };
+const B83: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TemperatureHighWarningFlag, "CmisLowerMemory", "temp_mon_high_warning_flag") };
 #[rustfmt::skip]
-const B84: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TxBiasLowAlarmFlag, "CmisPage11hLaneStatus", "laser_bias_low_alarm_flag_tx") };
+const B84: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TemperatureLowAlarmFlag, "CmisLowerMemory", "temp_mon_low_alarm_flag") };
 #[rustfmt::skip]
-const B85: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TxBiasLowWarningFlag, "CmisPage11hLaneStatus", "laser_bias_low_warning_flag_tx") };
+const B85: Binding = Binding { presence: &PRESENCE_19, ..bind(Concept::TemperatureLowWarningFlag, "CmisLowerMemory", "temp_mon_low_warning_flag") };
 #[rustfmt::skip]
-const B86: Binding = Binding { presence: &PRESENCE_20, ..bind(Concept::TxBiasMa, "CmisPage11hLaneStatus", "laser_bias_tx") };
+const B86: Binding = Binding { presence: &PRESENCE_20, ..bind(Concept::TxBiasHighAlarmFlag, "CmisPage11hLaneStatus", "laser_bias_high_alarm_flag_tx") };
 #[rustfmt::skip]
-const B87: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_21, ..bind(Concept::TxBiasMaHealthHighAlarm, "CmisPage02hThresholds", "laser_bias_current_threshold") };
+const B87: Binding = Binding { presence: &PRESENCE_20, ..bind(Concept::TxBiasHighWarningFlag, "CmisPage11hLaneStatus", "laser_bias_high_warning_flag_tx") };
 #[rustfmt::skip]
-const B88: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_21, ..bind(Concept::TxBiasMaHealthHighWarning, "CmisPage02hThresholds", "laser_bias_current_threshold") };
+const B88: Binding = Binding { presence: &PRESENCE_20, ..bind(Concept::TxBiasLowAlarmFlag, "CmisPage11hLaneStatus", "laser_bias_low_alarm_flag_tx") };
 #[rustfmt::skip]
-const B89: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_21, ..bind(Concept::TxBiasMaHealthLowAlarm, "CmisPage02hThresholds", "laser_bias_current_threshold") };
+const B89: Binding = Binding { presence: &PRESENCE_20, ..bind(Concept::TxBiasLowWarningFlag, "CmisPage11hLaneStatus", "laser_bias_low_warning_flag_tx") };
 #[rustfmt::skip]
-const B90: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_21, ..bind(Concept::TxBiasMaHealthLowWarning, "CmisPage02hThresholds", "laser_bias_current_threshold") };
+const B90: Binding = Binding { presence: &PRESENCE_21, ..bind(Concept::TxBiasMa, "CmisPage11hLaneStatus", "laser_bias_tx") };
 #[rustfmt::skip]
-const B91: Binding = Binding { presence: &PRESENCE_8, ..bind(Concept::TxCdrLol, "CmisPage11hLaneStatus", "cdr_lol_flag_tx") };
+const B91: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_22, ..bind(Concept::TxBiasMaHealthHighAlarm, "CmisPage02hThresholds", "laser_bias_current_threshold") };
 #[rustfmt::skip]
-const B92: Binding = Binding { presence: &PRESENCE_22, entries: ENTRIES_12, ..bind(Concept::TxDisableControl, "CmisPage10hLaneControl", "output_disable_tx") };
+const B92: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_22, ..bind(Concept::TxBiasMaHealthHighWarning, "CmisPage02hThresholds", "laser_bias_current_threshold") };
 #[rustfmt::skip]
-const B93: Binding = Binding { presence: &PRESENCE_22, entries: ENTRIES_12, ..bind(Concept::TxDisabled, "CmisPage10hLaneControl", "output_disable_tx") };
+const B93: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_22, ..bind(Concept::TxBiasMaHealthLowAlarm, "CmisPage02hThresholds", "laser_bias_current_threshold") };
 #[rustfmt::skip]
-const B94: Binding = Binding { presence: &PRESENCE_9, ..bind(Concept::TxFault, "CmisPage11hLaneStatus", "failure_flag_tx") };
+const B94: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_22, ..bind(Concept::TxBiasMaHealthLowWarning, "CmisPage02hThresholds", "laser_bias_current_threshold") };
 #[rustfmt::skip]
-const B95: Binding = Binding { presence: &PRESENCE_10, ..bind(Concept::TxLos, "CmisPage11hLaneStatus", "los_flag_tx") };
+const B95: Binding = Binding { presence: &PRESENCE_23, ..bind(Concept::TxCdrBypassSupported, "CmisPage01hAdvertising", "tx_cdr_bypass_control_supported") };
 #[rustfmt::skip]
-const B96: Binding = Binding { presence: &PRESENCE_23, ..bind(Concept::TxPowerDbm, "CmisPage11hLaneStatus", "optical_power_tx") };
+const B96: Binding = Binding { presence: &PRESENCE_8, ..bind(Concept::TxCdrLol, "CmisPage11hLaneStatus", "cdr_lol_flag_tx") };
 #[rustfmt::skip]
-const B97: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_24, ..bind(Concept::TxPowerDbmHealthHighAlarm, "CmisPage02hThresholds", "optical_power_tx_threshold") };
+const B97: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::TxCdrSupported, "CmisPage01hAdvertising", "tx_cdr_supported") };
 #[rustfmt::skip]
-const B98: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_24, ..bind(Concept::TxPowerDbmHealthHighWarning, "CmisPage02hThresholds", "optical_power_tx_threshold") };
+const B98: Binding = Binding { presence: &PRESENCE_24, entries: ENTRIES_14, ..bind(Concept::TxDisableControl, "CmisPage10hLaneControl", "output_disable_tx") };
 #[rustfmt::skip]
-const B99: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_24, ..bind(Concept::TxPowerDbmHealthLowAlarm, "CmisPage02hThresholds", "optical_power_tx_threshold") };
+const B99: Binding = Binding { presence: &PRESENCE_24, entries: ENTRIES_14, ..bind(Concept::TxDisabled, "CmisPage10hLaneControl", "output_disable_tx") };
 #[rustfmt::skip]
-const B100: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_24, ..bind(Concept::TxPowerDbmHealthLowWarning, "CmisPage02hThresholds", "optical_power_tx_threshold") };
+const B100: Binding = Binding { presence: &PRESENCE_9, ..bind(Concept::TxFault, "CmisPage11hLaneStatus", "failure_flag_tx") };
 #[rustfmt::skip]
-const B101: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::TxPowerHighAlarmFlag, "CmisPage11hLaneStatus", "optical_power_high_alarm_flag_tx") };
+const B101: Binding = Binding { presence: &PRESENCE_10, ..bind(Concept::TxLos, "CmisPage11hLaneStatus", "los_flag_tx") };
 #[rustfmt::skip]
-const B102: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::TxPowerHighWarningFlag, "CmisPage11hLaneStatus", "optical_power_high_warning_flag_tx") };
+const B102: Binding = Binding { presence: &PRESENCE_25, ..bind(Concept::TxPowerDbm, "CmisPage11hLaneStatus", "optical_power_tx") };
 #[rustfmt::skip]
-const B103: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::TxPowerLowAlarmFlag, "CmisPage11hLaneStatus", "optical_power_low_alarm_flag_tx") };
+const B103: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_26, ..bind(Concept::TxPowerDbmHealthHighAlarm, "CmisPage02hThresholds", "optical_power_tx_threshold") };
 #[rustfmt::skip]
-const B104: Binding = Binding { presence: &PRESENCE_24, ..bind(Concept::TxPowerLowWarningFlag, "CmisPage11hLaneStatus", "optical_power_low_warning_flag_tx") };
+const B104: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_26, ..bind(Concept::TxPowerDbmHealthHighWarning, "CmisPage02hThresholds", "optical_power_tx_threshold") };
 #[rustfmt::skip]
-const B105: Binding = bind(Concept::VendorName, "CmisPage00hAdministrative", "vendor_name");
+const B105: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_26, ..bind(Concept::TxPowerDbmHealthLowAlarm, "CmisPage02hThresholds", "optical_power_tx_threshold") };
 #[rustfmt::skip]
-const B106: Binding = bind(Concept::VendorOui, "CmisPage00hAdministrative", "vendor_oui");
+const B106: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_26, ..bind(Concept::TxPowerDbmHealthLowWarning, "CmisPage02hThresholds", "optical_power_tx_threshold") };
 #[rustfmt::skip]
-const B107: Binding = Binding { presence: &PRESENCE_25, lsb: Some(BindingLsb { num: 1, den: 20000000000, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::WavelengthNm, "CmisPage01hAdvertising", "nominal_wavelength") };
+const B107: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::TxPowerHighAlarmFlag, "CmisPage11hLaneStatus", "optical_power_high_alarm_flag_tx") };
 #[rustfmt::skip]
-const B108: Binding = Binding { presence: &PRESENCE_5, entries: ENTRIES_13, ..bind(Concept::DataPathState, "CmisPage11hLaneStatus", "dp_state_host_lane") };
+const B108: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::TxPowerHighWarningFlag, "CmisPage11hLaneStatus", "optical_power_high_warning_flag_tx") };
 #[rustfmt::skip]
-const B109: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::InactiveFirmwareMajor, "CmisPage01hAdvertising", "module_inactive_firmware_major_revision") };
+const B109: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::TxPowerLowAlarmFlag, "CmisPage11hLaneStatus", "optical_power_low_alarm_flag_tx") };
 #[rustfmt::skip]
-const B110: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::InactiveFirmwareMinor, "CmisPage01hAdvertising", "module_inactive_firmware_minor_revision") };
+const B110: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::TxPowerLowWarningFlag, "CmisPage11hLaneStatus", "optical_power_low_warning_flag_tx") };
 #[rustfmt::skip]
-const B111: Binding = bind(Concept::RunningFirmwareMajor, "CmisLowerMemory", "module_active_firmware_major_revision");
+const B111: Binding = bind(Concept::VendorName, "CmisPage00hAdministrative", "vendor_name");
 #[rustfmt::skip]
-const B112: Binding = bind(Concept::RunningFirmwareMinor, "CmisLowerMemory", "module_active_firmware_minor_revision");
+const B112: Binding = bind(Concept::VendorOui, "CmisPage00hAdministrative", "vendor_oui");
 #[rustfmt::skip]
-const B113: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedHostSideBer, "CmisPage14hDiagnosticsResults", "gated_host_side_ber") };
+const B113: Binding = Binding { presence: &PRESENCE_27, lsb: Some(BindingLsb { num: 1, den: 20000000000, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::WavelengthNm, "CmisPage01hAdvertising", "nominal_wavelength") };
 #[rustfmt::skip]
-const B114: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedHostSideBitCount, "CmisPage14hDiagnosticsResults", "gated_host_side_total_bits_count_lane_1_4") };
+const B114: Binding = Binding { presence: &PRESENCE_27, lsb: Some(BindingLsb { num: 1, den: 200000000000, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::WavelengthToleranceNm, "CmisPage01hAdvertising", "wavelength_tolerance") };
 #[rustfmt::skip]
-const B115: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedHostSideBitCount, "CmisPage14hDiagnosticsResults", "gated_host_side_total_bits_count_lane_5_8") };
+const B115: Binding = Binding { presence: &PRESENCE_5, entries: ENTRIES_15, ..bind(Concept::DataPathState, "CmisPage11hLaneStatus", "dp_state_host_lane") };
 #[rustfmt::skip]
-const B116: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedHostSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_host_side_error_count_lane_1_4") };
+const B116: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::InactiveFirmwareMajor, "CmisPage01hAdvertising", "module_inactive_firmware_major_revision") };
 #[rustfmt::skip]
-const B117: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedHostSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_host_side_error_count_lane_5_8") };
+const B117: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::InactiveFirmwareMinor, "CmisPage01hAdvertising", "module_inactive_firmware_minor_revision") };
 #[rustfmt::skip]
-const B118: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedMediaSideBer, "CmisPage14hDiagnosticsResults", "gated_media_side_ber") };
+const B118: Binding = bind(Concept::RunningFirmwareMajor, "CmisLowerMemory", "module_active_firmware_major_revision");
 #[rustfmt::skip]
-const B119: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedMediaSideBitCount, "CmisPage14hDiagnosticsResults", "gated_media_side_total_bits_count_lane_1_4") };
+const B119: Binding = bind(Concept::RunningFirmwareMinor, "CmisLowerMemory", "module_active_firmware_minor_revision");
 #[rustfmt::skip]
-const B120: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedMediaSideBitCount, "CmisPage14hDiagnosticsResults", "gated_media_side_total_bits_count_lane_5_8") };
+const B120: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::GatedHostSideBer, "CmisPage14hDiagnosticsResults", "gated_host_side_ber") };
 #[rustfmt::skip]
-const B121: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedMediaSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_media_side_error_count_lane_1_4") };
+const B121: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::GatedHostSideBitCount, "CmisPage14hDiagnosticsResults", "gated_host_side_total_bits_count_lane_1_4") };
 #[rustfmt::skip]
-const B122: Binding = Binding { presence: &PRESENCE_26, ..bind(Concept::GatedMediaSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_media_side_error_count_lane_5_8") };
+const B122: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::GatedHostSideBitCount, "CmisPage14hDiagnosticsResults", "gated_host_side_total_bits_count_lane_5_8") };
 #[rustfmt::skip]
-const B123: Binding = Binding { presence: &PRESENCE_27, ..bind(Concept::HostSideBer, "CmisPage14hDiagnosticsResults", "host_side_ber") };
+const B123: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::GatedHostSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_host_side_error_count_lane_1_4") };
 #[rustfmt::skip]
-const B124: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::HostSideBitCount, "CmisPage14hDiagnosticsResults", "host_side_total_bits_count_lane_1_4") };
+const B124: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::GatedHostSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_host_side_error_count_lane_5_8") };
 #[rustfmt::skip]
-const B125: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::HostSideBitCount, "CmisPage14hDiagnosticsResults", "host_side_total_bits_count_lane_5_8") };
+const B125: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::GatedMediaSideBer, "CmisPage14hDiagnosticsResults", "gated_media_side_ber") };
 #[rustfmt::skip]
-const B126: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::HostSideErrorCount, "CmisPage14hDiagnosticsResults", "host_side_error_count_lane_1_4") };
+const B126: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::GatedMediaSideBitCount, "CmisPage14hDiagnosticsResults", "gated_media_side_total_bits_count_lane_1_4") };
 #[rustfmt::skip]
-const B127: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::HostSideErrorCount, "CmisPage14hDiagnosticsResults", "host_side_error_count_lane_5_8") };
+const B127: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::GatedMediaSideBitCount, "CmisPage14hDiagnosticsResults", "gated_media_side_total_bits_count_lane_5_8") };
 #[rustfmt::skip]
-const B128: Binding = Binding { presence: &PRESENCE_29, ..bind(Concept::HostSideSnrDb, "CmisPage14hDiagnosticsResults", "host_side_snr") };
+const B128: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::GatedMediaSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_media_side_error_count_lane_1_4") };
 #[rustfmt::skip]
-const B129: Binding = Binding { role: Some(Role::Flag1), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_1") };
+const B129: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::GatedMediaSideErrorCount, "CmisPage14hDiagnosticsResults", "gated_media_side_error_count_lane_5_8") };
 #[rustfmt::skip]
-const B130: Binding = Binding { role: Some(Role::Flag2), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_2") };
+const B130: Binding = Binding { presence: &PRESENCE_29, ..bind(Concept::HostSideBer, "CmisPage14hDiagnosticsResults", "host_side_ber") };
 #[rustfmt::skip]
-const B131: Binding = Binding { role: Some(Role::Flag3), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_3") };
+const B131: Binding = Binding { presence: &PRESENCE_30, ..bind(Concept::HostSideBitCount, "CmisPage14hDiagnosticsResults", "host_side_total_bits_count_lane_1_4") };
 #[rustfmt::skip]
-const B132: Binding = Binding { role: Some(Role::Flag4), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_4") };
+const B132: Binding = Binding { presence: &PRESENCE_30, ..bind(Concept::HostSideBitCount, "CmisPage14hDiagnosticsResults", "host_side_total_bits_count_lane_5_8") };
 #[rustfmt::skip]
-const B133: Binding = Binding { role: Some(Role::Flag5), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_5") };
+const B133: Binding = Binding { presence: &PRESENCE_30, ..bind(Concept::HostSideErrorCount, "CmisPage14hDiagnosticsResults", "host_side_error_count_lane_1_4") };
 #[rustfmt::skip]
-const B134: Binding = Binding { role: Some(Role::Flag6), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_6") };
+const B134: Binding = Binding { presence: &PRESENCE_30, ..bind(Concept::HostSideErrorCount, "CmisPage14hDiagnosticsResults", "host_side_error_count_lane_5_8") };
 #[rustfmt::skip]
-const B135: Binding = Binding { role: Some(Role::Flag7), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_7") };
+const B135: Binding = Binding { presence: &PRESENCE_31, ..bind(Concept::HostSideSnrDb, "CmisPage14hDiagnosticsResults", "host_side_snr") };
 #[rustfmt::skip]
-const B136: Binding = Binding { role: Some(Role::Flag8), presence: &PRESENCE_30, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_8") };
+const B136: Binding = Binding { role: Some(Role::Flag1), presence: &PRESENCE_32, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_1") };
 #[rustfmt::skip]
-const B137: Binding = Binding { presence: &PRESENCE_27, ..bind(Concept::MediaSideBer, "CmisPage14hDiagnosticsResults", "media_side_ber") };
+const B137: Binding = Binding { role: Some(Role::Flag2), presence: &PRESENCE_32, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_2") };
 #[rustfmt::skip]
-const B138: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::MediaSideBitCount, "CmisPage14hDiagnosticsResults", "media_side_total_bits_count_lane_1_4") };
+const B138: Binding = Binding { role: Some(Role::Flag3), presence: &PRESENCE_32, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_3") };
 #[rustfmt::skip]
-const B139: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::MediaSideBitCount, "CmisPage14hDiagnosticsResults", "media_side_total_bits_count_lane_5_8") };
+const B139: Binding = Binding { role: Some(Role::Flag4), presence: &PRESENCE_32, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_4") };
 #[rustfmt::skip]
-const B140: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::MediaSideErrorCount, "CmisPage14hDiagnosticsResults", "media_side_error_count_lane_1_4") };
+const B140: Binding = Binding { role: Some(Role::Flag5), presence: &PRESENCE_32, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_5") };
 #[rustfmt::skip]
-const B141: Binding = Binding { presence: &PRESENCE_28, ..bind(Concept::MediaSideErrorCount, "CmisPage14hDiagnosticsResults", "media_side_error_count_lane_5_8") };
+const B141: Binding = Binding { role: Some(Role::Flag6), presence: &PRESENCE_32, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_6") };
 #[rustfmt::skip]
-const B142: Binding = Binding { presence: &PRESENCE_31, ..bind(Concept::MediaSideSnrDb, "CmisPage14hDiagnosticsResults", "media_side_snr") };
+const B142: Binding = Binding { role: Some(Role::Flag7), presence: &PRESENCE_32, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_7") };
 #[rustfmt::skip]
-const B143: Binding = Binding { entries: ENTRIES_14, ..bind(Concept::ModuleState, "CmisLowerMemory", "module_state") };
+const B143: Binding = Binding { role: Some(Role::Flag8), presence: &PRESENCE_32, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_8") };
 #[rustfmt::skip]
-const B144: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_11, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], omit_storage_byte: Some(255), ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "base_length") };
+const B144: Binding = Binding { presence: &PRESENCE_29, ..bind(Concept::MediaSideBer, "CmisPage14hDiagnosticsResults", "media_side_ber") };
 #[rustfmt::skip]
-const B145: Binding = Binding { presence: &PRESENCE_13, cmis_smf: Some(CmisSmfLength { factors_m: &[100, 1000, 10000], extension: None }), ..bind(Concept::ReachSmf, "CmisPage01hAdvertising", "base_length_smf") };
+const B145: Binding = Binding { presence: &PRESENCE_30, ..bind(Concept::MediaSideBitCount, "CmisPage14hDiagnosticsResults", "media_side_total_bits_count_lane_1_4") };
 #[rustfmt::skip]
-const B146: Binding = Binding { entries: ENTRIES_0, ..bind(Concept::ApplicationsHostInterfaceCode, "CmisPage1ChNormalizedApplicationDescriptors", "host_interface_id_nad") };
+const B146: Binding = Binding { presence: &PRESENCE_30, ..bind(Concept::MediaSideBitCount, "CmisPage14hDiagnosticsResults", "media_side_total_bits_count_lane_5_8") };
 #[rustfmt::skip]
-const B147: Binding = bind(Concept::ApplicationsHostLaneCount, "CmisPage1ChNormalizedApplicationDescriptors", "host_lane_count_nad");
+const B147: Binding = Binding { presence: &PRESENCE_30, ..bind(Concept::MediaSideErrorCount, "CmisPage14hDiagnosticsResults", "media_side_error_count_lane_1_4") };
 #[rustfmt::skip]
-const B148: Binding = Binding { discriminator: Some("lower_memory.media_type"), variants: VARIANTS_0, ..bind(Concept::ApplicationsMediaInterfaceCode, "CmisPage1ChNormalizedApplicationDescriptors", "media_interface_id_nad") };
+const B148: Binding = Binding { presence: &PRESENCE_30, ..bind(Concept::MediaSideErrorCount, "CmisPage14hDiagnosticsResults", "media_side_error_count_lane_5_8") };
 #[rustfmt::skip]
-const B149: Binding = bind(Concept::ApplicationsMediaLaneCount, "CmisPage1ChNormalizedApplicationDescriptors", "media_lane_count_nad");
+const B149: Binding = Binding { presence: &PRESENCE_33, ..bind(Concept::MediaSideSnrDb, "CmisPage14hDiagnosticsResults", "media_side_snr") };
 #[rustfmt::skip]
-const B150: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::ApplyStagedApplication, "CmisPage10hLaneControl", "scs0_apply_dp_init_lane") };
+const B150: Binding = Binding { entries: ENTRIES_16, ..bind(Concept::MediaTechnology, "CmisPage00hAdministrative", "media_interface_technology") };
 #[rustfmt::skip]
-const B151: Binding = Binding { presence: &PRESENCE_32, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureC, "CmisLowerMemory", "aux2_mon_value") };
+const B151: Binding = Binding { entries: ENTRIES_17, ..bind(Concept::ModuleState, "CmisLowerMemory", "module_state") };
 #[rustfmt::skip]
-const B152: Binding = Binding { presence: &PRESENCE_33, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureC, "CmisLowerMemory", "aux3_mon_value") };
+const B152: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_11, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], omit_storage_byte: Some(255), ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "base_length") };
 #[rustfmt::skip]
-const B153: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_32, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighAlarm, "CmisPage02hThresholds", "aux2_mon_threshold") };
+const B153: Binding = Binding { presence: &PRESENCE_13, cmis_smf: Some(CmisSmfLength { factors_m: &[100, 1000, 10000], extension: None }), ..bind(Concept::ReachSmf, "CmisPage01hAdvertising", "base_length_smf") };
 #[rustfmt::skip]
-const B154: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_33, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighAlarm, "CmisPage02hThresholds", "aux3_mon_threshold") };
+const B154: Binding = Binding { entries: ENTRIES_0, ..bind(Concept::ApplicationsHostInterfaceCode, "CmisPage1ChNormalizedApplicationDescriptors", "host_interface_id_nad") };
 #[rustfmt::skip]
-const B155: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_32, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighWarning, "CmisPage02hThresholds", "aux2_mon_threshold") };
+const B155: Binding = bind(Concept::ApplicationsHostLaneCount, "CmisPage1ChNormalizedApplicationDescriptors", "host_lane_count_nad");
 #[rustfmt::skip]
-const B156: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_33, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighWarning, "CmisPage02hThresholds", "aux3_mon_threshold") };
+const B156: Binding = Binding { discriminator: Some("lower_memory.media_type"), variants: VARIANTS_0, ..bind(Concept::ApplicationsMediaInterfaceCode, "CmisPage1ChNormalizedApplicationDescriptors", "media_interface_id_nad") };
 #[rustfmt::skip]
-const B157: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_32, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowAlarm, "CmisPage02hThresholds", "aux2_mon_threshold") };
+const B157: Binding = bind(Concept::ApplicationsMediaLaneCount, "CmisPage1ChNormalizedApplicationDescriptors", "media_lane_count_nad");
 #[rustfmt::skip]
-const B158: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_33, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowAlarm, "CmisPage02hThresholds", "aux3_mon_threshold") };
+const B158: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::ApplyStagedApplication, "CmisPage10hLaneControl", "scs0_apply_dp_init_lane") };
 #[rustfmt::skip]
-const B159: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_32, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowWarning, "CmisPage02hThresholds", "aux2_mon_threshold") };
+const B159: Binding = Binding { presence: &PRESENCE_34, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureC, "CmisLowerMemory", "aux2_mon_value") };
 #[rustfmt::skip]
-const B160: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_33, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowWarning, "CmisPage02hThresholds", "aux3_mon_threshold") };
+const B160: Binding = Binding { presence: &PRESENCE_35, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureC, "CmisLowerMemory", "aux3_mon_value") };
 #[rustfmt::skip]
-const B161: Binding = Binding { entries: ENTRIES_15, ..bind(Concept::MediaType, "CmisLowerMemory", "media_type") };
+const B161: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_34, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighAlarm, "CmisPage02hThresholds", "aux2_mon_threshold") };
 #[rustfmt::skip]
-const B162: Binding = Binding { role: Some(Role::Scale), presence: &PRESENCE_34, entries: ENTRIES_11, ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "length_multiplier") };
+const B162: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_35, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighAlarm, "CmisPage02hThresholds", "aux3_mon_threshold") };
 #[rustfmt::skip]
-const B163: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_34, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], omit_storage_byte: Some(255), ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "base_length") };
+const B163: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_34, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighWarning, "CmisPage02hThresholds", "aux2_mon_threshold") };
 #[rustfmt::skip]
-const B164: Binding = Binding { presence: &PRESENCE_13, cmis_smf: Some(CmisSmfLength { factors_m: &[100, 1000, 10000], extension: Some(CmisSmfExtension { page_id: "CmisPage01hAdvertising", field: "length_multiplier_smf2", factors_m: &[50000, 100000, 200000, 500000] }) }), ..bind(Concept::ReachSmf, "CmisPage01hAdvertising", "base_length_smf") };
+const B164: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_35, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthHighWarning, "CmisPage02hThresholds", "aux3_mon_threshold") };
 #[rustfmt::skip]
-const B165: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::StagedApplicationCode, "CmisPage10hLaneControl", "scs0_app_sel_code_lane") };
+const B165: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_34, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowAlarm, "CmisPage02hThresholds", "aux2_mon_threshold") };
 #[rustfmt::skip]
-const B166: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::StagedDataPathId, "CmisPage10hLaneControl", "scs0_data_path_id_lane") };
+const B166: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_35, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowAlarm, "CmisPage02hThresholds", "aux3_mon_threshold") };
 #[rustfmt::skip]
-const B167: Binding = bind(Concept::ApplicationsHostInterfaceGroup, "CmisLowerMemory", "host_interface_gid_flat_app");
+const B167: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_34, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowWarning, "CmisPage02hThresholds", "aux2_mon_threshold") };
 #[rustfmt::skip]
-const B168: Binding = bind(Concept::ApplicationsHostInterfaceGroup, "CmisPage1ChNormalizedApplicationDescriptors", "host_interface_gid_nad");
+const B168: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_35, lsb: Some(BindingLsb { num: 1, den: 256, unit: openxcvr_core::field_catalog::Unit::Celsius }), alternative: true, ..bind(Concept::LaserTemperatureCHealthLowWarning, "CmisPage02hThresholds", "aux3_mon_threshold") };
 #[rustfmt::skip]
-const B169: Binding = bind(Concept::ApplicationsMediaInterfaceGroup, "CmisPage1ChNormalizedApplicationDescriptors", "media_interface_gid_nad");
+const B169: Binding = Binding { entries: ENTRIES_18, ..bind(Concept::MediaTechnology, "CmisPage00hAdministrative", "media_interface_technology") };
 #[rustfmt::skip]
-const B170: Binding = Binding { presence: &PRESENCE_35, ..bind(Concept::FirmwareFixedImageBuild, "CmisPage0DhFirmwareManagement", "build_number_fixed_load") };
+const B170: Binding = Binding { entries: ENTRIES_19, ..bind(Concept::MediaType, "CmisLowerMemory", "media_type") };
 #[rustfmt::skip]
-const B171: Binding = Binding { presence: &PRESENCE_35, ..bind(Concept::FirmwareFixedImageMajor, "CmisPage0DhFirmwareManagement", "major_version_fixed_load") };
+const B171: Binding = Binding { role: Some(Role::Scale), presence: &PRESENCE_36, entries: ENTRIES_13, ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "length_multiplier") };
 #[rustfmt::skip]
-const B172: Binding = Binding { presence: &PRESENCE_35, ..bind(Concept::FirmwareFixedImageMinor, "CmisPage0DhFirmwareManagement", "minor_version_fixed_load") };
+const B172: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_36, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], omit_storage_byte: Some(255), ..bind(Concept::ReachCableActual, "CmisPage00hAdministrative", "base_length") };
 #[rustfmt::skip]
-const B173: Binding = Binding { presence: &PRESENCE_36, ..bind(Concept::FirmwareImageABuild, "CmisPage0DhFirmwareManagement", "build_number_load_a") };
+const B173: Binding = Binding { presence: &PRESENCE_13, cmis_smf: Some(CmisSmfLength { factors_m: &[100, 1000, 10000], extension: Some(CmisSmfExtension { page_id: "CmisPage01hAdvertising", field: "length_multiplier_smf2", factors_m: &[50000, 100000, 200000, 500000] }) }), ..bind(Concept::ReachSmf, "CmisPage01hAdvertising", "base_length_smf") };
 #[rustfmt::skip]
-const B174: Binding = Binding { presence: &PRESENCE_36, ..bind(Concept::FirmwareImageAMajor, "CmisPage0DhFirmwareManagement", "major_version_load_a") };
+const B174: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::StagedApplicationCode, "CmisPage10hLaneControl", "scs0_app_sel_code_lane") };
 #[rustfmt::skip]
-const B175: Binding = Binding { presence: &PRESENCE_36, ..bind(Concept::FirmwareImageAMinor, "CmisPage0DhFirmwareManagement", "minor_version_load_a") };
+const B175: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::StagedDataPathId, "CmisPage10hLaneControl", "scs0_data_path_id_lane") };
 #[rustfmt::skip]
-const B176: Binding = Binding { presence: &PRESENCE_37, ..bind(Concept::FirmwareImageBBuild, "CmisPage0DhFirmwareManagement", "build_number_load_b") };
+const B176: Binding = bind(Concept::ApplicationsHostInterfaceGroup, "CmisLowerMemory", "host_interface_gid_flat_app");
 #[rustfmt::skip]
-const B177: Binding = Binding { presence: &PRESENCE_37, ..bind(Concept::FirmwareImageBMajor, "CmisPage0DhFirmwareManagement", "major_version_load_b") };
+const B177: Binding = bind(Concept::ApplicationsHostInterfaceGroup, "CmisPage1ChNormalizedApplicationDescriptors", "host_interface_gid_nad");
 #[rustfmt::skip]
-const B178: Binding = Binding { presence: &PRESENCE_37, ..bind(Concept::FirmwareImageBMinor, "CmisPage0DhFirmwareManagement", "minor_version_load_b") };
+const B178: Binding = bind(Concept::ApplicationsMediaInterfaceGroup, "CmisPage1ChNormalizedApplicationDescriptors", "media_interface_gid_nad");
 #[rustfmt::skip]
-const B179: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::FirmwareManagementBankASupported, "CmisPage0DhFirmwareManagement", "bank_a_supported") };
+const B179: Binding = Binding { presence: &PRESENCE_37, ..bind(Concept::FirmwareFixedImageBuild, "CmisPage0DhFirmwareManagement", "build_number_fixed_load") };
 #[rustfmt::skip]
-const B180: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::FirmwareManagementBankBSupported, "CmisPage0DhFirmwareManagement", "bank_b_supported") };
+const B180: Binding = Binding { presence: &PRESENCE_37, ..bind(Concept::FirmwareFixedImageMajor, "CmisPage0DhFirmwareManagement", "major_version_fixed_load") };
 #[rustfmt::skip]
-const B181: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::FirmwareManagementCdbDownloadSupported, "CmisPage0DhFirmwareManagement", "cdb_download_supported") };
+const B181: Binding = Binding { presence: &PRESENCE_37, ..bind(Concept::FirmwareFixedImageMinor, "CmisPage0DhFirmwareManagement", "minor_version_fixed_load") };
 #[rustfmt::skip]
-const B182: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::FirmwareManagementFixedBankSupported, "CmisPage0DhFirmwareManagement", "fixed_bank_supported") };
+const B182: Binding = Binding { presence: &PRESENCE_38, ..bind(Concept::FirmwareImageABuild, "CmisPage0DhFirmwareManagement", "build_number_load_a") };
 #[rustfmt::skip]
-const B183: Binding = Binding { presence: &PRESENCE_35, ..bind(Concept::FirmwareManagementFixedLoadProvidesService, "CmisPage0DhFirmwareManagement", "fixed_load_provides_service") };
+const B183: Binding = Binding { presence: &PRESENCE_38, ..bind(Concept::FirmwareImageAMajor, "CmisPage0DhFirmwareManagement", "major_version_load_a") };
 #[rustfmt::skip]
-const B184: Binding = Binding { role: Some(Role::Flag1), presence: &PRESENCE_38, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_1") };
+const B184: Binding = Binding { presence: &PRESENCE_38, ..bind(Concept::FirmwareImageAMinor, "CmisPage0DhFirmwareManagement", "minor_version_load_a") };
 #[rustfmt::skip]
-const B185: Binding = Binding { role: Some(Role::Flag2), presence: &PRESENCE_38, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_2") };
+const B185: Binding = Binding { presence: &PRESENCE_39, ..bind(Concept::FirmwareImageBBuild, "CmisPage0DhFirmwareManagement", "build_number_load_b") };
 #[rustfmt::skip]
-const B186: Binding = Binding { role: Some(Role::Flag3), presence: &PRESENCE_38, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_3") };
+const B186: Binding = Binding { presence: &PRESENCE_39, ..bind(Concept::FirmwareImageBMajor, "CmisPage0DhFirmwareManagement", "major_version_load_b") };
 #[rustfmt::skip]
-const B187: Binding = Binding { role: Some(Role::Flag4), presence: &PRESENCE_38, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_4") };
+const B187: Binding = Binding { presence: &PRESENCE_39, ..bind(Concept::FirmwareImageBMinor, "CmisPage0DhFirmwareManagement", "minor_version_load_b") };
 #[rustfmt::skip]
-const B188: Binding = Binding { role: Some(Role::Flag5), presence: &PRESENCE_38, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_5") };
+const B188: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::FirmwareManagementBankASupported, "CmisPage0DhFirmwareManagement", "bank_a_supported") };
 #[rustfmt::skip]
-const B189: Binding = Binding { role: Some(Role::Flag6), presence: &PRESENCE_38, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_6") };
+const B189: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::FirmwareManagementBankBSupported, "CmisPage0DhFirmwareManagement", "bank_b_supported") };
 #[rustfmt::skip]
-const B190: Binding = Binding { role: Some(Role::Flag7), presence: &PRESENCE_38, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_7") };
+const B190: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::FirmwareManagementCdbDownloadSupported, "CmisPage0DhFirmwareManagement", "cdb_download_supported") };
 #[rustfmt::skip]
-const B191: Binding = Binding { role: Some(Role::Flag8), presence: &PRESENCE_38, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_8") };
+const B191: Binding = Binding { presence: &PRESENCE_5, ..bind(Concept::FirmwareManagementFixedBankSupported, "CmisPage0DhFirmwareManagement", "fixed_bank_supported") };
 #[rustfmt::skip]
-const B192: Binding = Binding { presence: &PRESENCE_17, omit_raw: &[0], ..bind(Concept::SupplyVoltageV, "CmisLowerMemory", "vcc_mon_voltage") };
+const B192: Binding = Binding { presence: &PRESENCE_37, ..bind(Concept::FirmwareManagementFixedLoadProvidesService, "CmisPage0DhFirmwareManagement", "fixed_load_provides_service") };
 #[rustfmt::skip]
-const B193: Binding = Binding { presence: &PRESENCE_18, omit_raw: &[32768], ..bind(Concept::TemperatureC, "CmisLowerMemory", "temp_mon_value") };
+const B193: Binding = Binding { role: Some(Role::Flag1), presence: &PRESENCE_40, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_1") };
 #[rustfmt::skip]
-const B194: Binding = bind(Concept::Clei, "Sff8636Page02hUserEeprom", "clei_code");
+const B194: Binding = Binding { role: Some(Role::Flag2), presence: &PRESENCE_40, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_2") };
 #[rustfmt::skip]
-const B195: Binding = Binding { entries: ENTRIES_6, ..bind(Concept::Connector, "Sff8636Page00hUpperAdministrative", "connector_type") };
+const B195: Binding = Binding { role: Some(Role::Flag3), presence: &PRESENCE_40, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_3") };
 #[rustfmt::skip]
-const B196: Binding = bind(Concept::DateCodeDay, "Sff8636Page00hUpperAdministrative", "date_code_day");
+const B196: Binding = Binding { role: Some(Role::Flag4), presence: &PRESENCE_40, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_4") };
 #[rustfmt::skip]
-const B197: Binding = bind(Concept::DateCodeLot, "Sff8636Page00hUpperAdministrative", "date_code_lot_code");
+const B197: Binding = Binding { role: Some(Role::Flag5), presence: &PRESENCE_40, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_5") };
 #[rustfmt::skip]
-const B198: Binding = bind(Concept::DateCodeMonth, "Sff8636Page00hUpperAdministrative", "date_code_month");
+const B198: Binding = Binding { role: Some(Role::Flag6), presence: &PRESENCE_40, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_6") };
 #[rustfmt::skip]
-const B199: Binding = bind(Concept::DateCodeYear, "Sff8636Page00hUpperAdministrative", "date_code_year");
+const B199: Binding = Binding { role: Some(Role::Flag7), presence: &PRESENCE_40, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_7") };
 #[rustfmt::skip]
-const B200: Binding = Binding { entries: ENTRIES_8, ..bind(Concept::FormFactor, "Sff8636LowerMemory", "sff8024_identifier") };
+const B200: Binding = Binding { role: Some(Role::Flag8), presence: &PRESENCE_40, ..bind(Concept::MediaLaneCount, "CmisPage00hAdministrative", "media_lane_unsupported_lane_8") };
 #[rustfmt::skip]
-const B201: Binding = bind(Concept::HardwareRevision, "Sff8636Page00hUpperAdministrative", "vendor_rev");
+const B201: Binding = Binding { presence: &PRESENCE_18, omit_raw: &[0], ..bind(Concept::SupplyVoltageV, "CmisLowerMemory", "vcc_mon_voltage") };
 #[rustfmt::skip]
-const B202: Binding = bind(Concept::PartNumber, "Sff8636Page00hUpperAdministrative", "vendor_pn");
+const B202: Binding = Binding { presence: &PRESENCE_19, omit_raw: &[32768], ..bind(Concept::TemperatureC, "CmisLowerMemory", "temp_mon_value") };
 #[rustfmt::skip]
-const B203: Binding = bind(Concept::SerialNumber, "Sff8636Page00hUpperAdministrative", "vendor_sn");
+const B203: Binding = bind(Concept::Clei, "Sff8636Page02hUserEeprom", "clei_code");
 #[rustfmt::skip]
-const B204: Binding = bind(Concept::VendorName, "Sff8636Page00hUpperAdministrative", "vendor_name");
+const B204: Binding = Binding { entries: ENTRIES_6, ..bind(Concept::Connector, "Sff8636Page00hUpperAdministrative", "connector_type") };
 #[rustfmt::skip]
-const B205: Binding = bind(Concept::VendorOui, "Sff8636Page00hUpperAdministrative", "vendor_oui");
+const B205: Binding = bind(Concept::DateCodeDay, "Sff8636Page00hUpperAdministrative", "date_code_day");
 #[rustfmt::skip]
-const B206: Binding = Binding { presence: &PRESENCE_39, ..bind(Concept::LatchedRxCdrLol, "Sff8636LowerMemory", "rx_cdr_lol_flag") };
+const B206: Binding = bind(Concept::DateCodeLot, "Sff8636Page00hUpperAdministrative", "date_code_lot_code");
 #[rustfmt::skip]
-const B207: Binding = Binding { presence: &PRESENCE_40, ..bind(Concept::LatchedRxLos, "Sff8636LowerMemory", "rx_los_flag") };
+const B207: Binding = bind(Concept::DateCodeMonth, "Sff8636Page00hUpperAdministrative", "date_code_month");
 #[rustfmt::skip]
-const B208: Binding = Binding { presence: &PRESENCE_41, ..bind(Concept::LatchedTxCdrLol, "Sff8636LowerMemory", "tx_cdr_lol_flag") };
+const B208: Binding = bind(Concept::DateCodeYear, "Sff8636Page00hUpperAdministrative", "date_code_year");
 #[rustfmt::skip]
-const B209: Binding = Binding { presence: &PRESENCE_42, ..bind(Concept::LatchedTxFault, "Sff8636LowerMemory", "tx_fault_flag") };
+const B209: Binding = Binding { entries: ENTRIES_8, ..bind(Concept::FormFactor, "Sff8636LowerMemory", "sff8024_identifier") };
 #[rustfmt::skip]
-const B210: Binding = Binding { presence: &PRESENCE_43, ..bind(Concept::LatchedTxLos, "Sff8636LowerMemory", "tx_los_flag") };
+const B210: Binding = bind(Concept::HardwareRevision, "Sff8636Page00hUpperAdministrative", "vendor_rev");
 #[rustfmt::skip]
-const B211: Binding = Binding { presence: &PRESENCE_44, ..bind(Concept::LowPower, "Sff8636LowerMemory", "power_set") };
+const B211: Binding = bind(Concept::PartNumber, "Sff8636Page00hUpperAdministrative", "vendor_pn");
 #[rustfmt::skip]
-const B212: Binding = bind(Concept::LowPowerControl, "Sff8636LowerMemory", "power_set");
+const B212: Binding = bind(Concept::SerialNumber, "Sff8636Page00hUpperAdministrative", "vendor_sn");
 #[rustfmt::skip]
-const B213: Binding = Binding { omit_raw: &[0], ..bind(Concept::MaxPowerW, "Sff8636LowerMemory", "max_power_consumption") };
+const B213: Binding = bind(Concept::VendorName, "Sff8636Page00hUpperAdministrative", "vendor_name");
 #[rustfmt::skip]
-const B214: Binding = Binding { entries: ENTRIES_16, ..bind(Concept::MediaType, "Sff8636Page00hUpperAdministrative", "device_technology") };
+const B214: Binding = bind(Concept::VendorOui, "Sff8636Page00hUpperAdministrative", "vendor_oui");
 #[rustfmt::skip]
-const B215: Binding = Binding { presence: &PRESENCE_45, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 1, 255], ..bind(Concept::ReachCableActual, "Sff8636Page00hUpperAdministrative", "length_cable_or_om4") };
+const B215: Binding = Binding { presence: &PRESENCE_41, ..bind(Concept::LatchedRxCdrLol, "Sff8636LowerMemory", "rx_cdr_lol_flag") };
 #[rustfmt::skip]
-const B216: Binding = Binding { presence: &PRESENCE_46, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::ReachOm1, "Sff8636Page00hUpperAdministrative", "length_om1_or_copper_attenuation_25p78ghz") };
+const B216: Binding = Binding { presence: &PRESENCE_42, ..bind(Concept::LatchedRxLos, "Sff8636LowerMemory", "rx_los_flag") };
 #[rustfmt::skip]
-const B217: Binding = Binding { presence: &PRESENCE_46, omit_raw: &[0], ..bind(Concept::ReachOm2, "Sff8636Page00hUpperAdministrative", "length_om2_1m") };
+const B217: Binding = Binding { presence: &PRESENCE_43, ..bind(Concept::LatchedTxCdrLol, "Sff8636LowerMemory", "tx_cdr_lol_flag") };
 #[rustfmt::skip]
-const B218: Binding = Binding { presence: &PRESENCE_46, omit_raw: &[0], ..bind(Concept::ReachOm3, "Sff8636Page00hUpperAdministrative", "length_om3_2m") };
+const B218: Binding = Binding { presence: &PRESENCE_44, ..bind(Concept::LatchedTxFault, "Sff8636LowerMemory", "tx_fault_flag") };
 #[rustfmt::skip]
-const B219: Binding = Binding { presence: &PRESENCE_47, lsb: Some(BindingLsb { num: 2, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachOm4, "Sff8636Page00hUpperAdministrative", "length_cable_or_om4") };
+const B219: Binding = Binding { presence: &PRESENCE_45, ..bind(Concept::LatchedTxLos, "Sff8636LowerMemory", "tx_los_flag") };
 #[rustfmt::skip]
-const B220: Binding = Binding { presence: &PRESENCE_46, omit_raw: &[0, 1, 255], ..bind(Concept::ReachSmf, "Sff8636Page00hUpperAdministrative", "length_smf_km") };
+const B220: Binding = Binding { presence: &PRESENCE_46, ..bind(Concept::LowPower, "Sff8636LowerMemory", "power_set") };
 #[rustfmt::skip]
-const B221: Binding = Binding { presence: &PRESENCE_39, ..bind(Concept::RxCdrLol, "Sff8636LowerMemory", "rx_cdr_lol_flag") };
+const B221: Binding = bind(Concept::LowPowerControl, "Sff8636LowerMemory", "power_set");
 #[rustfmt::skip]
-const B222: Binding = Binding { presence: &PRESENCE_40, ..bind(Concept::RxLos, "Sff8636LowerMemory", "rx_los_flag") };
+const B222: Binding = Binding { omit_raw: &[0], ..bind(Concept::MaxPowerW, "Sff8636LowerMemory", "max_power_consumption") };
 #[rustfmt::skip]
-const B223: Binding = Binding { presence: &PRESENCE_48, ..bind(Concept::RxPowerDbm, "Sff8636LowerMemory", "rx_power_lane") };
+const B223: Binding = Binding { evidence: EVIDENCE_0, ..bind(Concept::MediaTechnology, "Sff8636Page00hUpperAdministrative", "device_technology") };
 #[rustfmt::skip]
-const B224: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_49, ..bind(Concept::RxPowerDbmHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
+const B224: Binding = Binding { entries: ENTRIES_20, ..bind(Concept::MediaType, "Sff8636Page00hUpperAdministrative", "device_technology") };
 #[rustfmt::skip]
-const B225: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_49, ..bind(Concept::RxPowerDbmHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
+const B225: Binding = Binding { presence: &PRESENCE_62, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 1, 255], ..bind(Concept::ReachCableActual, "Sff8636Page00hUpperAdministrative", "length_cable_or_om4") };
 #[rustfmt::skip]
-const B226: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_49, ..bind(Concept::RxPowerDbmHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
+const B226: Binding = Binding { presence: &PRESENCE_63, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::ReachOm1, "Sff8636Page00hUpperAdministrative", "length_om1_or_copper_attenuation_25p78ghz") };
 #[rustfmt::skip]
-const B227: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_49, ..bind(Concept::RxPowerDbmHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
+const B227: Binding = Binding { presence: &PRESENCE_63, omit_raw: &[0], ..bind(Concept::ReachOm2, "Sff8636Page00hUpperAdministrative", "length_om2_1m") };
 #[rustfmt::skip]
-const B228: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_40, ..bind(Concept::RxPowerHighAlarmFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
+const B228: Binding = Binding { presence: &PRESENCE_63, omit_raw: &[0], ..bind(Concept::ReachOm3, "Sff8636Page00hUpperAdministrative", "length_om3_2m") };
 #[rustfmt::skip]
-const B229: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_40, ..bind(Concept::RxPowerHighWarningFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
+const B229: Binding = Binding { presence: &PRESENCE_64, lsb: Some(BindingLsb { num: 2, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachOm4, "Sff8636Page00hUpperAdministrative", "length_cable_or_om4") };
 #[rustfmt::skip]
-const B230: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_40, ..bind(Concept::RxPowerLowAlarmFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
+const B230: Binding = Binding { presence: &PRESENCE_63, omit_raw: &[0, 1, 255], ..bind(Concept::ReachSmf, "Sff8636Page00hUpperAdministrative", "length_smf_km") };
 #[rustfmt::skip]
-const B231: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_40, ..bind(Concept::RxPowerLowWarningFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
+const B231: Binding = Binding { presence: &PRESENCE_41, ..bind(Concept::RxCdrLol, "Sff8636LowerMemory", "rx_cdr_lol_flag") };
 #[rustfmt::skip]
-const B232: Binding = Binding { presence: &PRESENCE_50, ..bind(Concept::SoftwareResetControl, "Sff8636LowerMemory", "software_reset") };
+const B232: Binding = bind(Concept::RxCdrSupported, "Sff8636Page00hUpperAdministrative", "rx_cdr_present");
 #[rustfmt::skip]
-const B233: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_51, ..bind(Concept::SupplyVoltageHighAlarmFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
+const B233: Binding = Binding { presence: &PRESENCE_42, ..bind(Concept::RxLos, "Sff8636LowerMemory", "rx_los_flag") };
 #[rustfmt::skip]
-const B234: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_51, ..bind(Concept::SupplyVoltageHighWarningFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
+const B234: Binding = Binding { presence: &PRESENCE_65, ..bind(Concept::RxPowerDbm, "Sff8636LowerMemory", "rx_power_lane") };
 #[rustfmt::skip]
-const B235: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_51, ..bind(Concept::SupplyVoltageLowAlarmFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
+const B235: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_66, ..bind(Concept::RxPowerDbmHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
 #[rustfmt::skip]
-const B236: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_51, ..bind(Concept::SupplyVoltageLowWarningFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
+const B236: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_66, ..bind(Concept::RxPowerDbmHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
 #[rustfmt::skip]
-const B237: Binding = Binding { presence: &PRESENCE_51, ..bind(Concept::SupplyVoltageV, "Sff8636LowerMemory", "supply_voltage") };
+const B237: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_66, ..bind(Concept::RxPowerDbmHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
 #[rustfmt::skip]
-const B238: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_52, ..bind(Concept::SupplyVoltageVHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
+const B238: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_66, ..bind(Concept::RxPowerDbmHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
 #[rustfmt::skip]
-const B239: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_52, ..bind(Concept::SupplyVoltageVHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
+const B239: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_42, ..bind(Concept::RxPowerHighAlarmFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B240: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_52, ..bind(Concept::SupplyVoltageVHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
+const B240: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_42, ..bind(Concept::RxPowerHighWarningFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B241: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_52, ..bind(Concept::SupplyVoltageVHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
+const B241: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_42, ..bind(Concept::RxPowerLowAlarmFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B242: Binding = Binding { presence: &PRESENCE_53, ..bind(Concept::TemperatureC, "Sff8636LowerMemory", "temperature") };
+const B242: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_42, ..bind(Concept::RxPowerLowWarningFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B243: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_54, ..bind(Concept::TemperatureCHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
+const B243: Binding = Binding { presence: &PRESENCE_67, ..bind(Concept::SoftwareResetControl, "Sff8636LowerMemory", "software_reset") };
 #[rustfmt::skip]
-const B244: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_54, ..bind(Concept::TemperatureCHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
+const B244: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_68, ..bind(Concept::SupplyVoltageHighAlarmFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B245: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_54, ..bind(Concept::TemperatureCHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
+const B245: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_68, ..bind(Concept::SupplyVoltageHighWarningFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B246: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_54, ..bind(Concept::TemperatureCHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
+const B246: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_68, ..bind(Concept::SupplyVoltageLowAlarmFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B247: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_53, ..bind(Concept::TemperatureHighAlarmFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
+const B247: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_68, ..bind(Concept::SupplyVoltageLowWarningFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B248: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_53, ..bind(Concept::TemperatureHighWarningFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
+const B248: Binding = Binding { presence: &PRESENCE_68, ..bind(Concept::SupplyVoltageV, "Sff8636LowerMemory", "supply_voltage") };
 #[rustfmt::skip]
-const B249: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_53, ..bind(Concept::TemperatureLowAlarmFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
+const B249: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_69, ..bind(Concept::SupplyVoltageVHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B250: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_53, ..bind(Concept::TemperatureLowWarningFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
+const B250: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_69, ..bind(Concept::SupplyVoltageVHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B251: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_40, ..bind(Concept::TxBiasHighAlarmFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
+const B251: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_69, ..bind(Concept::SupplyVoltageVHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B252: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_40, ..bind(Concept::TxBiasHighWarningFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
+const B252: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_69, ..bind(Concept::SupplyVoltageVHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B253: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_40, ..bind(Concept::TxBiasLowAlarmFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
+const B253: Binding = Binding { presence: &PRESENCE_70, ..bind(Concept::TemperatureC, "Sff8636LowerMemory", "temperature") };
 #[rustfmt::skip]
-const B254: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_40, ..bind(Concept::TxBiasLowWarningFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
+const B254: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_71, ..bind(Concept::TemperatureCHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B255: Binding = Binding { presence: &PRESENCE_41, ..bind(Concept::TxCdrLol, "Sff8636LowerMemory", "tx_cdr_lol_flag") };
+const B255: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_71, ..bind(Concept::TemperatureCHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B256: Binding = Binding { presence: &PRESENCE_55, ..bind(Concept::TxDisableControl, "Sff8636LowerMemory", "tx_disable_lane") };
+const B256: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_71, ..bind(Concept::TemperatureCHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B257: Binding = Binding { presence: &PRESENCE_56, ..bind(Concept::TxDisabled, "Sff8636LowerMemory", "tx_disable_lane") };
+const B257: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_71, ..bind(Concept::TemperatureCHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B258: Binding = Binding { presence: &PRESENCE_42, ..bind(Concept::TxFault, "Sff8636LowerMemory", "tx_fault_flag") };
+const B258: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_70, ..bind(Concept::TemperatureHighAlarmFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B259: Binding = Binding { presence: &PRESENCE_43, ..bind(Concept::TxLos, "Sff8636LowerMemory", "tx_los_flag") };
+const B259: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_70, ..bind(Concept::TemperatureHighWarningFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B260: Binding = Binding { presence: &PRESENCE_57, ..bind(Concept::TxPowerDbm, "Sff8636LowerMemory", "tx_power_lane") };
+const B260: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_70, ..bind(Concept::TemperatureLowAlarmFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B261: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_58, ..bind(Concept::TxPowerDbmHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
+const B261: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_70, ..bind(Concept::TemperatureLowWarningFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B262: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_58, ..bind(Concept::TxPowerDbmHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
+const B262: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_42, ..bind(Concept::TxBiasHighAlarmFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
 #[rustfmt::skip]
-const B263: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_58, ..bind(Concept::TxPowerDbmHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
+const B263: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_42, ..bind(Concept::TxBiasHighWarningFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
 #[rustfmt::skip]
-const B264: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_58, ..bind(Concept::TxPowerDbmHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
+const B264: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_42, ..bind(Concept::TxBiasLowAlarmFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
 #[rustfmt::skip]
-const B265: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_57, ..bind(Concept::TxPowerHighAlarmFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
+const B265: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_42, ..bind(Concept::TxBiasLowWarningFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
 #[rustfmt::skip]
-const B266: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_57, ..bind(Concept::TxPowerHighWarningFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
+const B266: Binding = Binding { presence: &PRESENCE_43, ..bind(Concept::TxCdrLol, "Sff8636LowerMemory", "tx_cdr_lol_flag") };
 #[rustfmt::skip]
-const B267: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_57, ..bind(Concept::TxPowerLowAlarmFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
+const B267: Binding = bind(Concept::TxCdrSupported, "Sff8636Page00hUpperAdministrative", "tx_cdr_present");
 #[rustfmt::skip]
-const B268: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_57, ..bind(Concept::TxPowerLowWarningFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
+const B268: Binding = Binding { presence: &PRESENCE_72, ..bind(Concept::TxDisableControl, "Sff8636LowerMemory", "tx_disable_lane") };
 #[rustfmt::skip]
-const B269: Binding = Binding { presence: &PRESENCE_59, lsb: Some(BindingLsb { num: 1, den: 20000000000, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::WavelengthNm, "Sff8636Page00hUpperAdministrative", "wavelength_or_copper_attenuation_2p5_5ghz") };
+const B269: Binding = Binding { presence: &PRESENCE_73, ..bind(Concept::TxDisabled, "Sff8636LowerMemory", "tx_disable_lane") };
 #[rustfmt::skip]
-const B270: Binding = Binding { presence: &PRESENCE_60, ..bind(Concept::LatchedRxCdrLol, "Sff8636LowerMemory", "rx_cdr_lol_flag") };
+const B270: Binding = Binding { presence: &PRESENCE_44, ..bind(Concept::TxFault, "Sff8636LowerMemory", "tx_fault_flag") };
 #[rustfmt::skip]
-const B271: Binding = Binding { presence: &PRESENCE_61, ..bind(Concept::LatchedRxLos, "Sff8636LowerMemory", "rx_los_flag") };
+const B271: Binding = Binding { presence: &PRESENCE_45, ..bind(Concept::TxLos, "Sff8636LowerMemory", "tx_los_flag") };
 #[rustfmt::skip]
-const B272: Binding = Binding { presence: &PRESENCE_62, ..bind(Concept::LatchedTxCdrLol, "Sff8636LowerMemory", "tx_cdr_lol_flag") };
+const B272: Binding = Binding { presence: &PRESENCE_74, ..bind(Concept::TxPowerDbm, "Sff8636LowerMemory", "tx_power_lane") };
 #[rustfmt::skip]
-const B273: Binding = Binding { presence: &PRESENCE_63, ..bind(Concept::LatchedTxFault, "Sff8636LowerMemory", "tx_fault_flag") };
+const B273: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_75, ..bind(Concept::TxPowerDbmHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
 #[rustfmt::skip]
-const B274: Binding = Binding { presence: &PRESENCE_64, ..bind(Concept::LatchedTxLos, "Sff8636LowerMemory", "tx_los_flag") };
+const B274: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_75, ..bind(Concept::TxPowerDbmHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
 #[rustfmt::skip]
-const B275: Binding = Binding { presence: &PRESENCE_65, ..bind(Concept::LowPower, "Sff8636LowerMemory", "power_set") };
+const B275: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_75, ..bind(Concept::TxPowerDbmHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
 #[rustfmt::skip]
-const B276: Binding = Binding { presence: &PRESENCE_60, ..bind(Concept::RxCdrLol, "Sff8636LowerMemory", "rx_cdr_lol_flag") };
+const B276: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_75, ..bind(Concept::TxPowerDbmHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
 #[rustfmt::skip]
-const B277: Binding = Binding { presence: &PRESENCE_61, ..bind(Concept::RxLos, "Sff8636LowerMemory", "rx_los_flag") };
+const B277: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_74, ..bind(Concept::TxPowerHighAlarmFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B278: Binding = Binding { presence: &PRESENCE_66, ..bind(Concept::RxPowerDbm, "Sff8636LowerMemory", "rx_power_lane") };
+const B278: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_74, ..bind(Concept::TxPowerHighWarningFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B279: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_67, ..bind(Concept::RxPowerDbmHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
+const B279: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_74, ..bind(Concept::TxPowerLowAlarmFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B280: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_67, ..bind(Concept::RxPowerDbmHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
+const B280: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_74, ..bind(Concept::TxPowerLowWarningFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B281: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_67, ..bind(Concept::RxPowerDbmHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
+const B281: Binding = Binding { presence: &PRESENCE_76, lsb: Some(BindingLsb { num: 1, den: 20000000000, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::WavelengthNm, "Sff8636Page00hUpperAdministrative", "wavelength_or_copper_attenuation_2p5_5ghz") };
 #[rustfmt::skip]
-const B282: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_67, ..bind(Concept::RxPowerDbmHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
+const B282: Binding = Binding { presence: &PRESENCE_76, lsb: Some(BindingLsb { num: 1, den: 200000000000, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::WavelengthToleranceNm, "Sff8636Page00hUpperAdministrative", "wavelength_tolerance_or_copper_attenuation_7_12p9ghz") };
 #[rustfmt::skip]
-const B283: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_61, ..bind(Concept::RxPowerHighAlarmFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
+const B283: Binding = Binding { presence: &PRESENCE_77, ..bind(Concept::LatchedRxCdrLol, "Sff8636LowerMemory", "rx_cdr_lol_flag") };
 #[rustfmt::skip]
-const B284: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_61, ..bind(Concept::RxPowerHighWarningFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
+const B284: Binding = Binding { presence: &PRESENCE_78, ..bind(Concept::LatchedRxLos, "Sff8636LowerMemory", "rx_los_flag") };
 #[rustfmt::skip]
-const B285: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_61, ..bind(Concept::RxPowerLowAlarmFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
+const B285: Binding = Binding { presence: &PRESENCE_79, ..bind(Concept::LatchedTxCdrLol, "Sff8636LowerMemory", "tx_cdr_lol_flag") };
 #[rustfmt::skip]
-const B286: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_61, ..bind(Concept::RxPowerLowWarningFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
+const B286: Binding = Binding { presence: &PRESENCE_80, ..bind(Concept::LatchedTxFault, "Sff8636LowerMemory", "tx_fault_flag") };
 #[rustfmt::skip]
-const B287: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_68, ..bind(Concept::SupplyVoltageHighAlarmFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
+const B287: Binding = Binding { presence: &PRESENCE_81, ..bind(Concept::LatchedTxLos, "Sff8636LowerMemory", "tx_los_flag") };
 #[rustfmt::skip]
-const B288: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_68, ..bind(Concept::SupplyVoltageHighWarningFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
+const B288: Binding = Binding { presence: &PRESENCE_82, ..bind(Concept::LowPower, "Sff8636LowerMemory", "power_set") };
 #[rustfmt::skip]
-const B289: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_68, ..bind(Concept::SupplyVoltageLowAlarmFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
+const B289: Binding = Binding { presence: &PRESENCE_77, ..bind(Concept::RxCdrLol, "Sff8636LowerMemory", "rx_cdr_lol_flag") };
 #[rustfmt::skip]
-const B290: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_68, ..bind(Concept::SupplyVoltageLowWarningFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
+const B290: Binding = Binding { presence: &PRESENCE_78, ..bind(Concept::RxLos, "Sff8636LowerMemory", "rx_los_flag") };
 #[rustfmt::skip]
-const B291: Binding = Binding { presence: &PRESENCE_68, ..bind(Concept::SupplyVoltageV, "Sff8636LowerMemory", "supply_voltage") };
+const B291: Binding = Binding { presence: &PRESENCE_83, ..bind(Concept::RxPowerDbm, "Sff8636LowerMemory", "rx_power_lane") };
 #[rustfmt::skip]
-const B292: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_69, ..bind(Concept::SupplyVoltageVHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
+const B292: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_84, ..bind(Concept::RxPowerDbmHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
 #[rustfmt::skip]
-const B293: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_69, ..bind(Concept::SupplyVoltageVHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
+const B293: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_84, ..bind(Concept::RxPowerDbmHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
 #[rustfmt::skip]
-const B294: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_69, ..bind(Concept::SupplyVoltageVHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
+const B294: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_84, ..bind(Concept::RxPowerDbmHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
 #[rustfmt::skip]
-const B295: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_69, ..bind(Concept::SupplyVoltageVHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
+const B295: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_84, ..bind(Concept::RxPowerDbmHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "rx_power_threshold") };
 #[rustfmt::skip]
-const B296: Binding = Binding { presence: &PRESENCE_70, ..bind(Concept::TemperatureC, "Sff8636LowerMemory", "temperature") };
+const B296: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_78, ..bind(Concept::RxPowerHighAlarmFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B297: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_71, ..bind(Concept::TemperatureCHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
+const B297: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_78, ..bind(Concept::RxPowerHighWarningFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B298: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_71, ..bind(Concept::TemperatureCHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
+const B298: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_78, ..bind(Concept::RxPowerLowAlarmFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B299: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_71, ..bind(Concept::TemperatureCHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
+const B299: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_78, ..bind(Concept::RxPowerLowWarningFlag, "Sff8636LowerMemory", "rx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B300: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_71, ..bind(Concept::TemperatureCHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
+const B300: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_85, ..bind(Concept::SupplyVoltageHighAlarmFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B301: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_70, ..bind(Concept::TemperatureHighAlarmFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
+const B301: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_85, ..bind(Concept::SupplyVoltageHighWarningFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B302: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_70, ..bind(Concept::TemperatureHighWarningFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
+const B302: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_85, ..bind(Concept::SupplyVoltageLowAlarmFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B303: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_70, ..bind(Concept::TemperatureLowAlarmFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
+const B303: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_85, ..bind(Concept::SupplyVoltageLowWarningFlag, "Sff8636LowerMemory", "vcc_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B304: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_70, ..bind(Concept::TemperatureLowWarningFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
+const B304: Binding = Binding { presence: &PRESENCE_85, ..bind(Concept::SupplyVoltageV, "Sff8636LowerMemory", "supply_voltage") };
 #[rustfmt::skip]
-const B305: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_61, ..bind(Concept::TxBiasHighAlarmFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
+const B305: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_86, ..bind(Concept::SupplyVoltageVHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B306: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_61, ..bind(Concept::TxBiasHighWarningFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
+const B306: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_86, ..bind(Concept::SupplyVoltageVHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B307: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_61, ..bind(Concept::TxBiasLowAlarmFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
+const B307: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_86, ..bind(Concept::SupplyVoltageVHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B308: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_61, ..bind(Concept::TxBiasLowWarningFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
+const B308: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_86, ..bind(Concept::SupplyVoltageVHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "vcc_mon_threshold") };
 #[rustfmt::skip]
-const B309: Binding = Binding { presence: &PRESENCE_62, ..bind(Concept::TxCdrLol, "Sff8636LowerMemory", "tx_cdr_lol_flag") };
+const B309: Binding = Binding { presence: &PRESENCE_87, ..bind(Concept::TemperatureC, "Sff8636LowerMemory", "temperature") };
 #[rustfmt::skip]
-const B310: Binding = Binding { presence: &PRESENCE_72, ..bind(Concept::TxDisabled, "Sff8636LowerMemory", "tx_disable_lane") };
+const B310: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_88, ..bind(Concept::TemperatureCHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B311: Binding = Binding { presence: &PRESENCE_63, ..bind(Concept::TxFault, "Sff8636LowerMemory", "tx_fault_flag") };
+const B311: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_88, ..bind(Concept::TemperatureCHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B312: Binding = Binding { presence: &PRESENCE_64, ..bind(Concept::TxLos, "Sff8636LowerMemory", "tx_los_flag") };
+const B312: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_88, ..bind(Concept::TemperatureCHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B313: Binding = Binding { presence: &PRESENCE_73, ..bind(Concept::TxPowerDbm, "Sff8636LowerMemory", "tx_power_lane") };
+const B313: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_88, ..bind(Concept::TemperatureCHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "temp_mon_threshold") };
 #[rustfmt::skip]
-const B314: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_74, ..bind(Concept::TxPowerDbmHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
+const B314: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_87, ..bind(Concept::TemperatureHighAlarmFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B315: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_74, ..bind(Concept::TxPowerDbmHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
+const B315: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_87, ..bind(Concept::TemperatureHighWarningFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B316: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_74, ..bind(Concept::TxPowerDbmHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
+const B316: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_87, ..bind(Concept::TemperatureLowAlarmFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B317: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_74, ..bind(Concept::TxPowerDbmHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
+const B317: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_87, ..bind(Concept::TemperatureLowWarningFlag, "Sff8636LowerMemory", "temp_mon_alarm_warning_flag") };
 #[rustfmt::skip]
-const B318: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_73, ..bind(Concept::TxPowerHighAlarmFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
+const B318: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_78, ..bind(Concept::TxBiasHighAlarmFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
 #[rustfmt::skip]
-const B319: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_73, ..bind(Concept::TxPowerHighWarningFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
+const B319: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_78, ..bind(Concept::TxBiasHighWarningFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
 #[rustfmt::skip]
-const B320: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_73, ..bind(Concept::TxPowerLowAlarmFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
+const B320: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_78, ..bind(Concept::TxBiasLowAlarmFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
 #[rustfmt::skip]
-const B321: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_73, ..bind(Concept::TxPowerLowWarningFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
+const B321: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_78, ..bind(Concept::TxBiasLowWarningFlag, "Sff8636LowerMemory", "tx_bias_alarm_warning_flag") };
 #[rustfmt::skip]
-const B322: Binding = Binding { entries: ENTRIES_6, ..bind(Concept::Connector, "page_a0h_base_memory", "connector_type") };
+const B322: Binding = Binding { presence: &PRESENCE_79, ..bind(Concept::TxCdrLol, "Sff8636LowerMemory", "tx_cdr_lol_flag") };
 #[rustfmt::skip]
-const B323: Binding = bind(Concept::DateCodeDay, "page_a0h_base_memory", "date_code_day");
+const B323: Binding = Binding { presence: &PRESENCE_89, ..bind(Concept::TxDisabled, "Sff8636LowerMemory", "tx_disable_lane") };
 #[rustfmt::skip]
-const B324: Binding = bind(Concept::DateCodeLot, "page_a0h_base_memory", "date_code_lot_code");
+const B324: Binding = Binding { presence: &PRESENCE_80, ..bind(Concept::TxFault, "Sff8636LowerMemory", "tx_fault_flag") };
 #[rustfmt::skip]
-const B325: Binding = bind(Concept::DateCodeMonth, "page_a0h_base_memory", "date_code_month");
+const B325: Binding = Binding { presence: &PRESENCE_81, ..bind(Concept::TxLos, "Sff8636LowerMemory", "tx_los_flag") };
 #[rustfmt::skip]
-const B326: Binding = bind(Concept::DateCodeYear, "page_a0h_base_memory", "date_code_year");
+const B326: Binding = Binding { presence: &PRESENCE_90, ..bind(Concept::TxPowerDbm, "Sff8636LowerMemory", "tx_power_lane") };
 #[rustfmt::skip]
-const B327: Binding = Binding { entries: ENTRIES_8, ..bind(Concept::FormFactor, "page_a0h_base_memory", "sff8024_identifier") };
+const B327: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_91, ..bind(Concept::TxPowerDbmHealthHighAlarm, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
 #[rustfmt::skip]
-const B328: Binding = bind(Concept::HardwareRevision, "page_a0h_base_memory", "vendor_rev");
+const B328: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_91, ..bind(Concept::TxPowerDbmHealthHighWarning, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
 #[rustfmt::skip]
-const B329: Binding = bind(Concept::PartNumber, "page_a0h_base_memory", "vendor_pn");
+const B329: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_91, ..bind(Concept::TxPowerDbmHealthLowAlarm, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
 #[rustfmt::skip]
-const B330: Binding = bind(Concept::SerialNumber, "page_a0h_base_memory", "vendor_sn");
+const B330: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_91, ..bind(Concept::TxPowerDbmHealthLowWarning, "Sff8636Page03hThresholdsAndControls", "tx_power_threshold") };
 #[rustfmt::skip]
-const B331: Binding = bind(Concept::VendorName, "page_a0h_base_memory", "vendor_name");
+const B331: Binding = Binding { instance: Some((0, 4)), presence: &PRESENCE_90, ..bind(Concept::TxPowerHighAlarmFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B332: Binding = bind(Concept::VendorOui, "page_a0h_base_memory", "vendor_oui");
+const B332: Binding = Binding { instance: Some((2, 4)), presence: &PRESENCE_90, ..bind(Concept::TxPowerHighWarningFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B333: Binding = Binding { presence: &PRESENCE_75, discriminator: Some("page_a0h_base_memory.externally_calibrated"), variants: VARIANTS_1, ..bind(Concept::SupplyVoltageV, "page_a2h_diagnostics_base", "supply_voltage") };
+const B333: Binding = Binding { instance: Some((1, 4)), presence: &PRESENCE_90, ..bind(Concept::TxPowerLowAlarmFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B334: Binding = Binding { presence: &PRESENCE_75, discriminator: Some("page_a0h_base_memory.externally_calibrated"), variants: VARIANTS_1, ..bind(Concept::TemperatureC, "page_a2h_diagnostics_base", "temperature") };
+const B334: Binding = Binding { instance: Some((3, 4)), presence: &PRESENCE_90, ..bind(Concept::TxPowerLowWarningFlag, "Sff8636LowerMemory", "tx_power_alarm_warning_flag") };
 #[rustfmt::skip]
-const B335: Binding = Binding { evidence: EVIDENCE_0, ..bind(Concept::MediaType, "page_a0h_base_memory", "extended_specification_compliance") };
+const B335: Binding = Binding { entries: ENTRIES_6, ..bind(Concept::Connector, "page_a0h_base_memory", "connector_type") };
 #[rustfmt::skip]
-const B336: Binding = Binding { presence: &PRESENCE_138, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachCableActual, "page_a0h_base_memory", "length_om4_or_copper_1m") };
+const B336: Binding = bind(Concept::DateCodeDay, "page_a0h_base_memory", "date_code_day");
 #[rustfmt::skip]
-const B337: Binding = Binding { presence: &PRESENCE_139, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachCableSupported, "page_a0h_base_memory", "length_om4_or_copper_1m") };
+const B337: Binding = bind(Concept::DateCodeLot, "page_a0h_base_memory", "date_code_lot_code");
 #[rustfmt::skip]
-const B338: Binding = Binding { omit_raw: &[0, 255], ..bind(Concept::ReachOm1, "page_a0h_base_memory", "length_om1_10m") };
+const B338: Binding = bind(Concept::DateCodeMonth, "page_a0h_base_memory", "date_code_month");
 #[rustfmt::skip]
-const B339: Binding = Binding { omit_raw: &[0, 255], ..bind(Concept::ReachOm2, "page_a0h_base_memory", "length_om2_10m") };
+const B339: Binding = bind(Concept::DateCodeYear, "page_a0h_base_memory", "date_code_year");
 #[rustfmt::skip]
-const B340: Binding = Binding { presence: &PRESENCE_140, lsb: Some(BindingLsb { num: 10, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachOm3, "page_a0h_base_memory", "length_byte_19") };
+const B340: Binding = Binding { entries: ENTRIES_8, ..bind(Concept::FormFactor, "page_a0h_base_memory", "sff8024_identifier") };
 #[rustfmt::skip]
-const B341: Binding = Binding { presence: &PRESENCE_141, omit_raw: &[0, 255], ..bind(Concept::ReachOm4, "page_a0h_base_memory", "length_om4_or_copper_1m") };
+const B341: Binding = bind(Concept::HardwareRevision, "page_a0h_base_memory", "vendor_rev");
 #[rustfmt::skip]
-const B342: Binding = Binding { role: Some(Role::Coarse), ..bind(Concept::ReachSmf, "page_a0h_base_memory", "length_smf_km") };
+const B342: Binding = bind(Concept::PartNumber, "page_a0h_base_memory", "vendor_pn");
 #[rustfmt::skip]
-const B343: Binding = Binding { role: Some(Role::Fine), ..bind(Concept::ReachSmf, "page_a0h_base_memory", "length_smf_100m") };
+const B343: Binding = bind(Concept::SerialNumber, "page_a0h_base_memory", "vendor_sn");
 #[rustfmt::skip]
-const B344: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_142, ..bind(Concept::RxLos, "page_a2h_diagnostics_base", "rx_los_state") };
+const B344: Binding = bind(Concept::VendorName, "page_a0h_base_memory", "vendor_name");
 #[rustfmt::skip]
-const B345: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_75, discriminator: Some("page_a0h_base_memory.externally_calibrated"), variants: VARIANTS_1, ..bind(Concept::RxPowerDbm, "page_a2h_diagnostics_base", "rx_power") };
+const B345: Binding = bind(Concept::VendorOui, "page_a0h_base_memory", "vendor_oui");
 #[rustfmt::skip]
-const B346: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_75, ..bind(Concept::RxPowerDbmHealthHighAlarm, "page_a2h_diagnostics_base", "rx_power_threshold") };
+const B346: Binding = Binding { presence: &PRESENCE_92, discriminator: Some("page_a0h_base_memory.externally_calibrated"), variants: VARIANTS_1, ..bind(Concept::SupplyVoltageV, "page_a2h_diagnostics_base", "supply_voltage") };
 #[rustfmt::skip]
-const B347: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_75, ..bind(Concept::RxPowerDbmHealthHighWarning, "page_a2h_diagnostics_base", "rx_power_threshold") };
+const B347: Binding = Binding { presence: &PRESENCE_92, discriminator: Some("page_a0h_base_memory.externally_calibrated"), variants: VARIANTS_1, ..bind(Concept::TemperatureC, "page_a2h_diagnostics_base", "temperature") };
 #[rustfmt::skip]
-const B348: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_75, ..bind(Concept::RxPowerDbmHealthLowAlarm, "page_a2h_diagnostics_base", "rx_power_threshold") };
+const B348: Binding = Binding { evidence: EVIDENCE_1, ..bind(Concept::MediaType, "page_a0h_base_memory", "extended_specification_compliance") };
 #[rustfmt::skip]
-const B349: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_75, ..bind(Concept::RxPowerDbmHealthLowWarning, "page_a2h_diagnostics_base", "rx_power_threshold") };
+const B349: Binding = Binding { presence: &PRESENCE_155, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachCableActual, "page_a0h_base_memory", "length_om4_or_copper_1m") };
 #[rustfmt::skip]
-const B350: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_75, ..bind(Concept::SupplyVoltageVHealthHighAlarm, "page_a2h_diagnostics_base", "supply_voltage_threshold") };
+const B350: Binding = Binding { presence: &PRESENCE_156, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachCableSupported, "page_a0h_base_memory", "length_om4_or_copper_1m") };
 #[rustfmt::skip]
-const B351: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_75, ..bind(Concept::SupplyVoltageVHealthHighWarning, "page_a2h_diagnostics_base", "supply_voltage_threshold") };
+const B351: Binding = Binding { omit_raw: &[0, 255], ..bind(Concept::ReachOm1, "page_a0h_base_memory", "length_om1_10m") };
 #[rustfmt::skip]
-const B352: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_75, ..bind(Concept::SupplyVoltageVHealthLowAlarm, "page_a2h_diagnostics_base", "supply_voltage_threshold") };
+const B352: Binding = Binding { omit_raw: &[0, 255], ..bind(Concept::ReachOm2, "page_a0h_base_memory", "length_om2_10m") };
 #[rustfmt::skip]
-const B353: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_75, ..bind(Concept::SupplyVoltageVHealthLowWarning, "page_a2h_diagnostics_base", "supply_voltage_threshold") };
+const B353: Binding = Binding { presence: &PRESENCE_157, lsb: Some(BindingLsb { num: 10, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachOm3, "page_a0h_base_memory", "length_byte_19") };
 #[rustfmt::skip]
-const B354: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_75, ..bind(Concept::TemperatureCHealthHighAlarm, "page_a2h_diagnostics_base", "temperature_threshold") };
+const B354: Binding = Binding { presence: &PRESENCE_158, omit_raw: &[0, 255], ..bind(Concept::ReachOm4, "page_a0h_base_memory", "length_om4_or_copper_1m") };
 #[rustfmt::skip]
-const B355: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_75, ..bind(Concept::TemperatureCHealthHighWarning, "page_a2h_diagnostics_base", "temperature_threshold") };
+const B355: Binding = Binding { role: Some(Role::Coarse), ..bind(Concept::ReachSmf, "page_a0h_base_memory", "length_smf_km") };
 #[rustfmt::skip]
-const B356: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_75, ..bind(Concept::TemperatureCHealthLowAlarm, "page_a2h_diagnostics_base", "temperature_threshold") };
+const B356: Binding = Binding { role: Some(Role::Fine), ..bind(Concept::ReachSmf, "page_a0h_base_memory", "length_smf_100m") };
 #[rustfmt::skip]
-const B357: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_75, ..bind(Concept::TemperatureCHealthLowWarning, "page_a2h_diagnostics_base", "temperature_threshold") };
+const B357: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_159, ..bind(Concept::RxLos, "page_a2h_diagnostics_base", "rx_los_state") };
 #[rustfmt::skip]
-const B358: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_75, discriminator: Some("page_a0h_base_memory.externally_calibrated"), variants: VARIANTS_1, ..bind(Concept::TxBiasMa, "page_a2h_diagnostics_base", "tx_bias") };
+const B358: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_92, discriminator: Some("page_a0h_base_memory.externally_calibrated"), variants: VARIANTS_1, ..bind(Concept::RxPowerDbm, "page_a2h_diagnostics_base", "rx_power") };
 #[rustfmt::skip]
-const B359: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_75, ..bind(Concept::TxBiasMaHealthHighAlarm, "page_a2h_diagnostics_base", "tx_bias_threshold") };
+const B359: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_92, ..bind(Concept::RxPowerDbmHealthHighAlarm, "page_a2h_diagnostics_base", "rx_power_threshold") };
 #[rustfmt::skip]
-const B360: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_75, ..bind(Concept::TxBiasMaHealthHighWarning, "page_a2h_diagnostics_base", "tx_bias_threshold") };
+const B360: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_92, ..bind(Concept::RxPowerDbmHealthHighWarning, "page_a2h_diagnostics_base", "rx_power_threshold") };
 #[rustfmt::skip]
-const B361: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_75, ..bind(Concept::TxBiasMaHealthLowAlarm, "page_a2h_diagnostics_base", "tx_bias_threshold") };
+const B361: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_92, ..bind(Concept::RxPowerDbmHealthLowAlarm, "page_a2h_diagnostics_base", "rx_power_threshold") };
 #[rustfmt::skip]
-const B362: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_75, ..bind(Concept::TxBiasMaHealthLowWarning, "page_a2h_diagnostics_base", "tx_bias_threshold") };
+const B362: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_92, ..bind(Concept::RxPowerDbmHealthLowWarning, "page_a2h_diagnostics_base", "rx_power_threshold") };
 #[rustfmt::skip]
-const B363: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_142, ..bind(Concept::TxDisableControl, "page_a2h_diagnostics_base", "soft_tx_disable_select") };
+const B363: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_92, ..bind(Concept::SupplyVoltageVHealthHighAlarm, "page_a2h_diagnostics_base", "supply_voltage_threshold") };
 #[rustfmt::skip]
-const B364: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_142, ..bind(Concept::TxDisabled, "page_a2h_diagnostics_base", "tx_disable_state") };
+const B364: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_92, ..bind(Concept::SupplyVoltageVHealthHighWarning, "page_a2h_diagnostics_base", "supply_voltage_threshold") };
 #[rustfmt::skip]
-const B365: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_142, ..bind(Concept::TxFault, "page_a2h_diagnostics_base", "tx_fault_state") };
+const B365: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_92, ..bind(Concept::SupplyVoltageVHealthLowAlarm, "page_a2h_diagnostics_base", "supply_voltage_threshold") };
 #[rustfmt::skip]
-const B366: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_75, discriminator: Some("page_a0h_base_memory.externally_calibrated"), variants: VARIANTS_1, ..bind(Concept::TxPowerDbm, "page_a2h_diagnostics_base", "tx_power") };
+const B366: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_92, ..bind(Concept::SupplyVoltageVHealthLowWarning, "page_a2h_diagnostics_base", "supply_voltage_threshold") };
 #[rustfmt::skip]
-const B367: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_75, ..bind(Concept::TxPowerDbmHealthHighAlarm, "page_a2h_diagnostics_base", "tx_power_threshold") };
+const B367: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_92, ..bind(Concept::TemperatureCHealthHighAlarm, "page_a2h_diagnostics_base", "temperature_threshold") };
 #[rustfmt::skip]
-const B368: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_75, ..bind(Concept::TxPowerDbmHealthHighWarning, "page_a2h_diagnostics_base", "tx_power_threshold") };
+const B368: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_92, ..bind(Concept::TemperatureCHealthHighWarning, "page_a2h_diagnostics_base", "temperature_threshold") };
 #[rustfmt::skip]
-const B369: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_75, ..bind(Concept::TxPowerDbmHealthLowAlarm, "page_a2h_diagnostics_base", "tx_power_threshold") };
+const B369: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_92, ..bind(Concept::TemperatureCHealthLowAlarm, "page_a2h_diagnostics_base", "temperature_threshold") };
 #[rustfmt::skip]
-const B370: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_75, ..bind(Concept::TxPowerDbmHealthLowWarning, "page_a2h_diagnostics_base", "tx_power_threshold") };
+const B370: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_92, ..bind(Concept::TemperatureCHealthLowWarning, "page_a2h_diagnostics_base", "temperature_threshold") };
 #[rustfmt::skip]
-const B371: Binding = Binding { presence: &PRESENCE_143, lsb: Some(BindingLsb { num: 1, den: 1000000000, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::WavelengthNm, "page_a0h_base_memory", "nominal_optical_wavelength") };
+const B371: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_92, discriminator: Some("page_a0h_base_memory.externally_calibrated"), variants: VARIANTS_1, ..bind(Concept::TxBiasMa, "page_a2h_diagnostics_base", "tx_bias") };
 #[rustfmt::skip]
-const B372: Binding = Binding { presence: &PRESENCE_144, ..bind(Concept::MaxPowerW, "page_a2h_diagnostics_base", "max_power_consumption") };
+const B372: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_92, ..bind(Concept::TxBiasMaHealthHighAlarm, "page_a2h_diagnostics_base", "tx_bias_threshold") };
 #[rustfmt::skip]
-const B373: Binding = Binding { evidence: EVIDENCE_1, ..bind(Concept::MediaType, "page_a0h_base_memory", "extended_specification_compliance") };
+const B373: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_92, ..bind(Concept::TxBiasMaHealthHighWarning, "page_a2h_diagnostics_base", "tx_bias_threshold") };
 #[rustfmt::skip]
-const B374: Binding = Binding { presence: &PRESENCE_163, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachCableActual, "page_a0h_base_memory", "length_om4_or_copper_1m") };
+const B374: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_92, ..bind(Concept::TxBiasMaHealthLowAlarm, "page_a2h_diagnostics_base", "tx_bias_threshold") };
 #[rustfmt::skip]
-const B375: Binding = Binding { role: Some(Role::Scale), presence: &PRESENCE_164, entries: ENTRIES_17, ..bind(Concept::ReachCableAdditional, "page_a0h_base_memory", "length_om3_multiplier") };
+const B375: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_92, ..bind(Concept::TxBiasMaHealthLowWarning, "page_a2h_diagnostics_base", "tx_bias_threshold") };
 #[rustfmt::skip]
-const B376: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_164, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), ..bind(Concept::ReachCableAdditional, "page_a0h_base_memory", "length_om3_base") };
+const B376: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_159, ..bind(Concept::TxDisableControl, "page_a2h_diagnostics_base", "soft_tx_disable_select") };
 #[rustfmt::skip]
-const B377: Binding = Binding { presence: &PRESENCE_165, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachCableSupported, "page_a0h_base_memory", "length_om4_or_copper_1m") };
+const B377: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_159, ..bind(Concept::TxDisabled, "page_a2h_diagnostics_base", "tx_disable_state") };
 #[rustfmt::skip]
-const B378: Binding = Binding { presence: &PRESENCE_166, lsb: Some(BindingLsb { num: 10, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachOm3, "page_a0h_base_memory", "length_byte_19") };
+const B378: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_159, ..bind(Concept::TxFault, "page_a2h_diagnostics_base", "tx_fault_state") };
 #[rustfmt::skip]
-const B379: Binding = Binding { presence: &PRESENCE_166, omit_raw: &[0, 255], ..bind(Concept::ReachOm4, "page_a0h_base_memory", "length_om4_or_copper_1m") };
+const B379: Binding = Binding { project_lane: Some(1), presence: &PRESENCE_92, discriminator: Some("page_a0h_base_memory.externally_calibrated"), variants: VARIANTS_1, ..bind(Concept::TxPowerDbm, "page_a2h_diagnostics_base", "tx_power") };
 #[rustfmt::skip]
-const B380: Binding = Binding { role: Some(Role::Coarse), presence: &PRESENCE_166, ..bind(Concept::ReachSmf, "page_a0h_base_memory", "length_smf_km") };
+const B380: Binding = Binding { instance: Some((0, 0)), presence: &PRESENCE_92, ..bind(Concept::TxPowerDbmHealthHighAlarm, "page_a2h_diagnostics_base", "tx_power_threshold") };
 #[rustfmt::skip]
-const B381: Binding = Binding { role: Some(Role::Fine), presence: &PRESENCE_166, ..bind(Concept::ReachSmf, "page_a0h_base_memory", "length_smf_100m") };
+const B381: Binding = Binding { instance: Some((2, 0)), presence: &PRESENCE_92, ..bind(Concept::TxPowerDbmHealthHighWarning, "page_a2h_diagnostics_base", "tx_power_threshold") };
+#[rustfmt::skip]
+const B382: Binding = Binding { instance: Some((1, 0)), presence: &PRESENCE_92, ..bind(Concept::TxPowerDbmHealthLowAlarm, "page_a2h_diagnostics_base", "tx_power_threshold") };
+#[rustfmt::skip]
+const B383: Binding = Binding { instance: Some((3, 0)), presence: &PRESENCE_92, ..bind(Concept::TxPowerDbmHealthLowWarning, "page_a2h_diagnostics_base", "tx_power_threshold") };
+#[rustfmt::skip]
+const B384: Binding = Binding { presence: &PRESENCE_160, lsb: Some(BindingLsb { num: 1, den: 1000000000, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0], ..bind(Concept::WavelengthNm, "page_a0h_base_memory", "nominal_optical_wavelength") };
+#[rustfmt::skip]
+const B385: Binding = Binding { presence: &PRESENCE_161, ..bind(Concept::MaxPowerW, "page_a2h_diagnostics_base", "max_power_consumption") };
+#[rustfmt::skip]
+const B386: Binding = Binding { evidence: EVIDENCE_2, ..bind(Concept::MediaType, "page_a0h_base_memory", "extended_specification_compliance") };
+#[rustfmt::skip]
+const B387: Binding = Binding { presence: &PRESENCE_180, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachCableActual, "page_a0h_base_memory", "length_om4_or_copper_1m") };
+#[rustfmt::skip]
+const B388: Binding = Binding { role: Some(Role::Scale), presence: &PRESENCE_181, entries: ENTRIES_21, ..bind(Concept::ReachCableAdditional, "page_a0h_base_memory", "length_om3_multiplier") };
+#[rustfmt::skip]
+const B389: Binding = Binding { role: Some(Role::Value), presence: &PRESENCE_181, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), ..bind(Concept::ReachCableAdditional, "page_a0h_base_memory", "length_om3_base") };
+#[rustfmt::skip]
+const B390: Binding = Binding { presence: &PRESENCE_182, lsb: Some(BindingLsb { num: 1, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachCableSupported, "page_a0h_base_memory", "length_om4_or_copper_1m") };
+#[rustfmt::skip]
+const B391: Binding = Binding { presence: &PRESENCE_183, lsb: Some(BindingLsb { num: 10, den: 1, unit: openxcvr_core::field_catalog::Unit::Meter }), omit_raw: &[0, 255], ..bind(Concept::ReachOm3, "page_a0h_base_memory", "length_byte_19") };
+#[rustfmt::skip]
+const B392: Binding = Binding { presence: &PRESENCE_183, omit_raw: &[0, 255], ..bind(Concept::ReachOm4, "page_a0h_base_memory", "length_om4_or_copper_1m") };
+#[rustfmt::skip]
+const B393: Binding = Binding { role: Some(Role::Coarse), presence: &PRESENCE_183, ..bind(Concept::ReachSmf, "page_a0h_base_memory", "length_smf_km") };
+#[rustfmt::skip]
+const B394: Binding = Binding { role: Some(Role::Fine), presence: &PRESENCE_183, ..bind(Concept::ReachSmf, "page_a0h_base_memory", "length_smf_100m") };
 
 #[rustfmt::skip]
 static BINDINGS_0: &[Binding] = &[
@@ -3458,109 +3633,114 @@ static BINDINGS_0: &[Binding] = &[
     B48, B49, B50, B51, B52, B53, B54, B55, B56, B57, B58, B59, B60, B61, B62, B63,
     B64, B65, B66, B67, B68, B69, B70, B71, B72, B73, B74, B75, B76, B77, B78, B79,
     B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91, B92, B93, B94, B95,
-    B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107,
+    B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107, B108, B109, B110, B111,
+    B112, B113, B114,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_1: &[Binding] = &[
     B0, B1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15,
-    B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B108, B27, B28, B29, B30, B31,
-    B32, B109, B110, B33, B34, B35, B36, B37, B38, B39, B40, B41, B42, B43, B44, B45,
-    B46, B47, B48, B49, B50, B111, B112, B51, B52, B53, B54, B55, B56, B57, B58, B59,
+    B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B115, B27, B28, B29, B30, B31,
+    B32, B116, B117, B33, B34, B35, B36, B37, B38, B39, B40, B41, B42, B43, B44, B45,
+    B46, B47, B48, B49, B50, B51, B52, B118, B119, B53, B54, B55, B56, B57, B58, B59,
     B60, B61, B62, B63, B64, B65, B66, B67, B68, B69, B70, B71, B72, B73, B74, B75,
     B76, B77, B78, B79, B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91,
     B92, B93, B94, B95, B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107,
+    B108, B109, B110, B111, B112, B113, B114,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_2: &[Binding] = &[
     B0, B1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15,
-    B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B108, B27, B28, B29, B30, B31,
-    B113, B114, B115, B116, B117, B118, B119, B120, B121, B122, B32, B123, B124, B125, B126, B127,
-    B128, B109, B110, B33, B34, B35, B36, B37, B38, B39, B40, B129, B130, B131, B132, B133,
-    B134, B135, B136, B137, B138, B139, B140, B141, B142, B41, B143, B43, B44, B144, B46, B47,
-    B48, B49, B145, B111, B112, B51, B52, B53, B54, B55, B56, B57, B58, B59, B60, B61,
+    B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B115, B27, B28, B29, B30, B31,
+    B120, B121, B122, B123, B124, B125, B126, B127, B128, B129, B32, B130, B131, B132, B133, B134,
+    B135, B116, B117, B33, B34, B35, B36, B37, B38, B39, B40, B136, B137, B138, B139, B140,
+    B141, B142, B143, B144, B145, B146, B147, B148, B149, B150, B42, B151, B44, B45, B46, B152,
+    B48, B49, B50, B51, B153, B118, B119, B53, B54, B55, B56, B57, B58, B59, B60, B61,
     B62, B63, B64, B65, B66, B67, B68, B69, B70, B71, B72, B73, B74, B75, B76, B77,
     B78, B79, B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91, B92, B93,
-    B94, B95, B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107,
+    B94, B95, B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107, B108, B109,
+    B110, B111, B112, B113, B114,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_3: &[Binding] = &[
-    B0, B1, B146, B2, B3, B147, B4, B5, B148, B6, B7, B149, B150, B8, B9, B10,
-    B11, B12, B13, B14, B15, B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B108,
-    B27, B28, B29, B30, B31, B113, B114, B115, B116, B117, B118, B119, B120, B121, B122, B32,
-    B123, B124, B125, B126, B127, B128, B109, B110, B151, B152, B153, B154, B155, B156, B157, B158,
-    B159, B160, B33, B34, B35, B36, B37, B38, B39, B40, B129, B130, B131, B132, B133, B134,
-    B135, B136, B137, B138, B139, B140, B141, B142, B161, B143, B43, B162, B163, B46, B47, B48,
-    B49, B164, B111, B112, B51, B52, B53, B54, B55, B56, B57, B58, B59, B60, B61, B62,
-    B63, B165, B166, B64, B65, B66, B67, B68, B69, B70, B71, B72, B73, B74, B75, B76,
+    B0, B1, B154, B2, B3, B155, B4, B5, B156, B6, B7, B157, B158, B8, B9, B10,
+    B11, B12, B13, B14, B15, B16, B17, B18, B19, B20, B21, B22, B23, B24, B25, B115,
+    B27, B28, B29, B30, B31, B120, B121, B122, B123, B124, B125, B126, B127, B128, B129, B32,
+    B130, B131, B132, B133, B134, B135, B116, B117, B159, B160, B161, B162, B163, B164, B165, B166,
+    B167, B168, B33, B34, B35, B36, B37, B38, B39, B40, B136, B137, B138, B139, B140, B141,
+    B142, B143, B144, B145, B146, B147, B148, B149, B169, B170, B151, B44, B45, B171, B172, B48,
+    B49, B50, B51, B173, B118, B119, B53, B54, B55, B56, B57, B58, B59, B60, B61, B62,
+    B63, B64, B65, B66, B67, B174, B175, B68, B69, B70, B71, B72, B73, B74, B75, B76,
     B77, B78, B79, B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91, B92,
-    B93, B94, B95, B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107,
+    B93, B94, B95, B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107, B108,
+    B109, B110, B111, B112, B113, B114,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_4: &[Binding] = &[
-    B0, B1, B146, B167, B168, B2, B3, B147, B4, B5, B148, B169, B6, B7, B149, B150,
+    B0, B1, B154, B176, B177, B2, B3, B155, B4, B5, B156, B178, B6, B7, B157, B158,
     B8, B9, B10, B11, B12, B13, B14, B15, B16, B17, B18, B19, B20, B21, B22, B23,
-    B24, B25, B108, B27, B28, B29, B30, B170, B171, B172, B173, B174, B175, B176, B177, B178,
-    B179, B180, B181, B182, B183, B31, B113, B114, B115, B116, B117, B118, B119, B120, B121, B122,
-    B32, B123, B124, B125, B126, B127, B128, B109, B110, B151, B152, B153, B154, B155, B156, B157,
-    B158, B159, B160, B33, B34, B35, B36, B37, B38, B39, B40, B184, B185, B186, B187, B188,
-    B189, B190, B191, B137, B138, B139, B140, B141, B142, B161, B143, B43, B162, B163, B46, B47,
-    B48, B49, B164, B111, B112, B51, B52, B53, B54, B55, B56, B57, B58, B59, B60, B61,
-    B62, B63, B165, B166, B64, B65, B66, B67, B192, B69, B70, B71, B72, B193, B74, B75,
-    B76, B77, B78, B79, B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91,
+    B24, B25, B115, B27, B28, B29, B30, B179, B180, B181, B182, B183, B184, B185, B186, B187,
+    B188, B189, B190, B191, B192, B31, B120, B121, B122, B123, B124, B125, B126, B127, B128, B129,
+    B32, B130, B131, B132, B133, B134, B135, B116, B117, B159, B160, B161, B162, B163, B164, B165,
+    B166, B167, B168, B33, B34, B35, B36, B37, B38, B39, B40, B193, B194, B195, B196, B197,
+    B198, B199, B200, B144, B145, B146, B147, B148, B149, B169, B170, B151, B44, B45, B171, B172,
+    B48, B49, B50, B51, B173, B118, B119, B53, B54, B55, B56, B57, B58, B59, B60, B61,
+    B62, B63, B64, B65, B66, B67, B174, B175, B68, B69, B70, B71, B201, B73, B74, B75,
+    B76, B202, B78, B79, B80, B81, B82, B83, B84, B85, B86, B87, B88, B89, B90, B91,
     B92, B93, B94, B95, B96, B97, B98, B99, B100, B101, B102, B103, B104, B105, B106, B107,
+    B108, B109, B110, B111, B112, B113, B114,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_5: &[Binding] = &[
-    B194, B195, B196, B197, B198, B199, B200, B201, B202, B203, B204, B205,
+    B203, B204, B205, B206, B207, B208, B209, B210, B211, B212, B213, B214,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_6: &[Binding] = &[
-    B194, B195, B196, B197, B198, B199, B200, B201, B206, B207, B208, B209, B210, B211, B212, B213,
-    B214, B202, B215, B216, B217, B218, B219, B220, B221, B222, B223, B224, B225, B226, B227, B228,
-    B229, B230, B231, B203, B232, B233, B234, B235, B236, B237, B238, B239, B240, B241, B242, B243,
-    B244, B245, B246, B247, B248, B249, B250, B251, B252, B253, B254, B255, B256, B257, B258, B259,
-    B260, B261, B262, B263, B264, B265, B266, B267, B268, B204, B205, B269,
+    B203, B204, B205, B206, B207, B208, B209, B210, B215, B216, B217, B218, B219, B220, B221, B222,
+    B223, B224, B211, B225, B226, B227, B228, B229, B230, B231, B232, B233, B234, B235, B236, B237,
+    B238, B239, B240, B241, B242, B212, B243, B244, B245, B246, B247, B248, B249, B250, B251, B252,
+    B253, B254, B255, B256, B257, B258, B259, B260, B261, B262, B263, B264, B265, B266, B267, B268,
+    B269, B270, B271, B272, B273, B274, B275, B276, B277, B278, B279, B280, B213, B214, B281, B282,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_7: &[Binding] = &[
-    B194, B195, B196, B197, B198, B199, B200, B201, B270, B271, B272, B273, B274, B275, B212, B213,
-    B214, B202, B215, B216, B217, B218, B219, B220, B276, B277, B278, B279, B280, B281, B282, B283,
-    B284, B285, B286, B203, B232, B287, B288, B289, B290, B291, B292, B293, B294, B295, B296, B297,
-    B298, B299, B300, B301, B302, B303, B304, B305, B306, B307, B308, B309, B256, B310, B311, B312,
-    B313, B314, B315, B316, B317, B318, B319, B320, B321, B204, B205, B269,
+    B203, B204, B205, B206, B207, B208, B209, B210, B283, B284, B285, B286, B287, B288, B221, B222,
+    B223, B224, B211, B225, B226, B227, B228, B229, B230, B289, B232, B290, B291, B292, B293, B294,
+    B295, B296, B297, B298, B299, B212, B243, B300, B301, B302, B303, B304, B305, B306, B307, B308,
+    B309, B310, B311, B312, B313, B314, B315, B316, B317, B318, B319, B320, B321, B322, B267, B268,
+    B323, B324, B325, B326, B327, B328, B329, B330, B331, B332, B333, B334, B213, B214, B281, B282,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_8: &[Binding] = &[
-    B322, B323, B324, B325, B326, B327, B328, B329, B330, B331, B332,
+    B335, B336, B337, B338, B339, B340, B341, B342, B343, B344, B345,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_9: &[Binding] = &[
-    B322, B323, B324, B325, B326, B327, B328, B329, B330, B333, B334, B331, B332,
+    B335, B336, B337, B338, B339, B340, B341, B342, B343, B346, B347, B344, B345,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_10: &[Binding] = &[
-    B322, B323, B324, B325, B326, B327, B328, B335, B329, B336, B337, B338, B339, B340, B341, B342,
-    B343, B344, B345, B346, B347, B348, B349, B330, B333, B350, B351, B352, B353, B334, B354, B355,
-    B356, B357, B358, B359, B360, B361, B362, B363, B364, B365, B366, B367, B368, B369, B370, B331,
-    B332, B371,
+    B335, B336, B337, B338, B339, B340, B341, B348, B342, B349, B350, B351, B352, B353, B354, B355,
+    B356, B357, B358, B359, B360, B361, B362, B343, B346, B363, B364, B365, B366, B347, B367, B368,
+    B369, B370, B371, B372, B373, B374, B375, B376, B377, B378, B379, B380, B381, B382, B383, B344,
+    B345, B384,
 ];
 
 #[rustfmt::skip]
 static BINDINGS_11: &[Binding] = &[
-    B322, B323, B324, B325, B326, B327, B328, B372, B373, B329, B374, B375, B376, B377, B338, B339,
-    B378, B379, B380, B381, B344, B345, B346, B347, B348, B349, B330, B333, B350, B351, B352, B353,
-    B334, B354, B355, B356, B357, B358, B359, B360, B361, B362, B363, B364, B365, B366, B367, B368,
-    B369, B370, B331, B332, B371,
+    B335, B336, B337, B338, B339, B340, B341, B385, B386, B342, B387, B388, B389, B390, B351, B352,
+    B391, B392, B393, B394, B357, B358, B359, B360, B361, B362, B343, B346, B363, B364, B365, B366,
+    B347, B367, B368, B369, B370, B371, B372, B373, B374, B375, B376, B377, B378, B379, B380, B381,
+    B382, B383, B344, B345, B384,
 ];
 
 static REVISIONS_CMIS: &[RevisionBindings] = &[

@@ -47,8 +47,19 @@ fields:
     bit_offset: 5
     bit_width: 3
     type: u3
+    # Every edition lists 000b as Power class 1 up to 111b as Power class 8.
+    provides: { concept: power_class, count_offset: 1 }
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS 3.0 (CMIS3p0_Third_Party_Spec)"
+          section: "§1.7.3; §1.7.3.9"
+          table: "Table 27; Table 30"
+          row: "200 bits 7:5"
+          pdf_page: [58, 61]
+          basis: "The edition's page 00h overview describes the page as static read-only, and the cited row is plain RO, not RO/COR. No read-triggered action is assigned."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:

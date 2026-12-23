@@ -185,6 +185,13 @@ pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BYTE: i32 = 44;
 pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_BIT: i32 = 45;
 pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_CODE: i32 = 46;
 pub const OPENXCVR_UNIFIED_CONCEPT_APPLICATIONS_COMPLIANCE_NAME: i32 = 47;
+pub const OPENXCVR_UNIFIED_CONCEPT_POWER_CLASS: i32 = 312;
+pub const OPENXCVR_UNIFIED_CONCEPT_MEDIA_TECHNOLOGY: i32 = 313;
+pub const OPENXCVR_UNIFIED_CONCEPT_WAVELENGTH_TOLERANCE_NM: i32 = 314;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_CDR_SUPPORTED: i32 = 315;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_CDR_SUPPORTED: i32 = 316;
+pub const OPENXCVR_UNIFIED_CONCEPT_TX_CDR_BYPASS_SUPPORTED: i32 = 317;
+pub const OPENXCVR_UNIFIED_CONCEPT_RX_CDR_BYPASS_SUPPORTED: i32 = 318;
 pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES: i32 = 300;
 pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_INSTANCE: i32 = 301;
 pub const OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_OBSERVABLE_TYPE: i32 = 302;
@@ -456,6 +463,38 @@ pub struct openxcvr_unified_media_type_value {
 }
 
 #[allow(non_camel_case_types)]
+pub type openxcvr_unified_media_technology = i32;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_NONE: i32 = 0;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_VCSEL_850NM: i32 = 1;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_VCSEL_1310NM: i32 = 2;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_VCSEL_1550NM: i32 = 3;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_FP_1310NM: i32 = 4;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_DFB_1310NM: i32 = 5;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_DFB_1550NM: i32 = 6;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_EML_1310NM: i32 = 7;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_EML_1550NM: i32 = 8;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_DFB_1490NM: i32 = 9;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_TUNABLE_C_BAND: i32 = 10;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_TUNABLE_L_BAND: i32 = 11;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_UNEQUALIZED: i32 = 12;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_PASSIVE_EQUALIZED: i32 = 13;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LIMITING_ACTIVE_NEAR_FAR: i32 = 14;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LIMITING_ACTIVE_FAR: i32 = 15;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LIMITING_ACTIVE_NEAR: i32 = 16;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE: i32 = 17;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE_NEAR_FAR: i32 = 18;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE_FAR: i32 = 19;
+pub const OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE_NEAR: i32 = 20;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_media_technology_value {
+    pub r#name: openxcvr_unified_text,
+    pub r#value: openxcvr_unified_media_technology,
+}
+
+#[allow(non_camel_case_types)]
 pub type openxcvr_unified_health_verdict = i32;
 pub const OPENXCVR_UNIFIED_HEALTH_VERDICT_NONE: i32 = 0;
 pub const OPENXCVR_UNIFIED_HEALTH_VERDICT_OK: i32 = 1;
@@ -675,6 +714,20 @@ pub struct openxcvr_unified_media {
     pub r#media_lane_count: u64,
     pub r#has_applications: bool,
     pub r#applications: openxcvr_unified_applications_list,
+    pub r#has_power_class: bool,
+    pub r#power_class: u64,
+    pub r#has_media_technology: bool,
+    pub r#media_technology: openxcvr_unified_media_technology_value,
+    pub r#has_wavelength_tolerance_nm: bool,
+    pub r#wavelength_tolerance_nm: f64,
+    pub r#has_tx_cdr_supported: bool,
+    pub r#tx_cdr_supported: bool,
+    pub r#has_rx_cdr_supported: bool,
+    pub r#rx_cdr_supported: bool,
+    pub r#has_tx_cdr_bypass_supported: bool,
+    pub r#tx_cdr_bypass_supported: bool,
+    pub r#has_rx_cdr_bypass_supported: bool,
+    pub r#rx_cdr_bypass_supported: bool,
 }
 
 pub const OPENXCVR_UNIFIED_MEDIA_VERSION: u32 = 1;
@@ -3659,6 +3712,54 @@ impl openxcvr_unified_media {
                 self.has_applications = true;
                 Ok(())
             }
+            (312, Leaf::Count(value)) => {
+                self.power_class = value;
+                self.has_power_class = true;
+                Ok(())
+            }
+            (
+                313,
+                Leaf::Enumeration {
+                    name_data,
+                    name_len,
+                    code,
+                },
+            ) => {
+                self.media_technology = openxcvr_unified_media_technology_value {
+                    name: openxcvr_unified_text {
+                        data: name_data,
+                        len: name_len,
+                    },
+                    value: code,
+                };
+                self.has_media_technology = true;
+                Ok(())
+            }
+            (314, Leaf::Quantity(value)) => {
+                self.wavelength_tolerance_nm = value;
+                self.has_wavelength_tolerance_nm = true;
+                Ok(())
+            }
+            (315, Leaf::Flag(value)) => {
+                self.tx_cdr_supported = value;
+                self.has_tx_cdr_supported = true;
+                Ok(())
+            }
+            (316, Leaf::Flag(value)) => {
+                self.rx_cdr_supported = value;
+                self.has_rx_cdr_supported = true;
+                Ok(())
+            }
+            (317, Leaf::Flag(value)) => {
+                self.tx_cdr_bypass_supported = value;
+                self.has_tx_cdr_bypass_supported = true;
+                Ok(())
+            }
+            (318, Leaf::Flag(value)) => {
+                self.rx_cdr_bypass_supported = value;
+                self.has_rx_cdr_bypass_supported = true;
+                Ok(())
+            }
             _ => Err(SetError),
         }
     }
@@ -5281,6 +5382,13 @@ pub fn concept_code(name: &str) -> Option<i32> {
         "applications.compliance_bit" => Some(45),
         "applications.compliance_code" => Some(46),
         "applications.compliance_name" => Some(47),
+        "power_class" => Some(312),
+        "media_technology" => Some(313),
+        "wavelength_tolerance_nm" => Some(314),
+        "tx_cdr_supported" => Some(315),
+        "rx_cdr_supported" => Some(316),
+        "tx_cdr_bypass_supported" => Some(317),
+        "rx_cdr_bypass_supported" => Some(318),
         "vdm_observables" => Some(300),
         "vdm_observables.instance" => Some(301),
         "vdm_observables.observable_type" => Some(302),
@@ -5459,6 +5567,33 @@ pub fn media_type_code(name: &str) -> Option<i32> {
     }
 }
 
+pub fn media_technology_code(name: &str) -> Option<i32> {
+    match name {
+        "none" => Some(0),
+        "vcsel_850nm" => Some(1),
+        "vcsel_1310nm" => Some(2),
+        "vcsel_1550nm" => Some(3),
+        "fp_1310nm" => Some(4),
+        "dfb_1310nm" => Some(5),
+        "dfb_1550nm" => Some(6),
+        "eml_1310nm" => Some(7),
+        "eml_1550nm" => Some(8),
+        "dfb_1490nm" => Some(9),
+        "tunable_c_band" => Some(10),
+        "tunable_l_band" => Some(11),
+        "copper_unequalized" => Some(12),
+        "copper_passive_equalized" => Some(13),
+        "copper_limiting_active_near_far" => Some(14),
+        "copper_limiting_active_far" => Some(15),
+        "copper_limiting_active_near" => Some(16),
+        "copper_linear_active" => Some(17),
+        "copper_linear_active_near_far" => Some(18),
+        "copper_linear_active_far" => Some(19),
+        "copper_linear_active_near" => Some(20),
+        _ => None,
+    }
+}
+
 pub fn health_verdict_code(name: &str) -> Option<i32> {
     match name {
         "none" => Some(0),
@@ -5532,6 +5667,7 @@ pub fn enumeration_code(enumeration: &str, value: &str) -> Option<i32> {
         "form_factor" => form_factor_code(value),
         "connector" => connector_code(value),
         "media_type" => media_type_code(value),
+        "media_technology" => media_technology_code(value),
         "health_verdict" => health_verdict_code(value),
         "tripped_bound" => tripped_bound_code(value),
         "module_state" => module_state_code(value),

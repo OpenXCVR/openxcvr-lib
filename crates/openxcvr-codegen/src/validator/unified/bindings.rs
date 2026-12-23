@@ -230,14 +230,8 @@ pub(super) fn validate_family(
                 .iter()
                 .copied()
                 .find(|r| r.as_str() == alias.until);
-            let enum_has_entry = field.enum_ref.as_ref().is_some_and(|id| {
-                ctx.enums.iter().any(|schema| {
-                    &schema.id == id && schema.entries.iter().any(|entry| entry.name == alias.entry)
-                })
-            });
             if accepted.concept.kind != "enumeration"
                 || !valid_name(&alias.name)
-                || !enum_has_entry
                 || alias_end.is_none_or(|end| {
                     !revisions
                         .iter()
@@ -471,6 +465,22 @@ pub(super) fn validate_family(
                 "{at}: a lane concept without a lane source requires explicit provides.project_lane"
             ));
         }
+        let count_offset = mapping.and_then(|m| m.count_offset);
+        if count_offset == Some(0)
+            || count_offset.is_some()
+                && (accepted.concept.kind != "count"
+                    || accepted.role.is_some()
+                    || accepted.full_name.contains('.')
+                    || cardinality != Some("module")
+                    || source_instances.is_some()
+                    || field.encoding.is_some()
+                    || !row.kind.starts_with('U')
+                    || row.bit_width > 32)
+        {
+            failures.push(format!(
+                "{at}: provides.count_offset requires a nonzero offset on a direct module count of one unsigned code"
+            ));
+        }
         let alternative = mapping.is_some_and(|m| m.alternative);
         if alternative
             && (cardinality != Some("module")
@@ -503,6 +513,7 @@ pub(super) fn validate_family(
             lsb,
             omit_raw: omit_raw.to_vec(),
             omit_storage_byte,
+            count_offset: count_offset.unwrap_or(0),
             cmis_smf,
             enum_name_before: mapping.and_then(|m| m.enum_name_before.clone()),
             evidence: compiled,

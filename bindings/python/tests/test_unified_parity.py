@@ -95,7 +95,12 @@ def test_golden_parity(family, stem, library):
         assert isinstance(typed, t.Media)
         assert typed.connector is None or isinstance(typed.connector, t.Enumerated)
         assert typed.media_type is None or isinstance(typed.media_type, t.Enumerated)
-        quantities = [typed.wavelength_nm, typed.max_power_w]
+        quantities = [typed.wavelength_nm, typed.wavelength_tolerance_nm, typed.max_power_w]
+        assert typed.media_technology is None or isinstance(typed.media_technology, t.Enumerated)
+        assert typed.power_class is None or 1 <= typed.power_class <= 8
+        for cdr, bypass in ((typed.tx_cdr_supported, typed.tx_cdr_bypass_supported),
+                            (typed.rx_cdr_supported, typed.rx_cdr_bypass_supported)):
+            assert (bypass is not None) == (cdr is True)
         if typed.reach is not None:
             assert isinstance(typed.reach, t.Reach)
             quantities.extend((typed.reach.om3, typed.reach.cable_additional))

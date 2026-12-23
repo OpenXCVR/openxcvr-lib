@@ -711,6 +711,95 @@ pub fn sff8636_wavelength_nm(upper_00h: &[u8], edition: Rev) -> Option<f64> {
     (word != 0).then(|| f64::from(word) / 20.0)
 }
 
+/// The advertised power class, technology, wavelength tolerance and CDR facts.
+/// Tolerance is in thousandths of a nanometre: five per wire unit, exactly.
+/// `cdr` is Tx supported, Tx bypass, Rx supported, Rx bypass.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct MediaDetails {
+    pub power_class: Option<u64>,
+    pub technology: Option<&'static str>,
+    pub tolerance_nm: Option<u64>,
+    pub cdr: [Option<bool>; 4],
+}
+
+/// The codes that CMIS Table 36 (3.0), 8-24 (4.0), 8-35 (5.0/5.1), 8-36 (5.2),
+/// 8-40 (5.3) and 8-41 (5.4) and SFF-8636 Table 6-20 share, from code 0.
+const TECHNOLOGIES: [Option<&str>; 16] = [
+    Some("vcsel_850nm"),
+    Some("vcsel_1310nm"),
+    Some("vcsel_1550nm"),
+    Some("fp_1310nm"),
+    Some("dfb_1310nm"),
+    Some("dfb_1550nm"),
+    Some("eml_1310nm"),
+    Some("eml_1550nm"),
+    None,
+    Some("dfb_1490nm"),
+    Some("copper_unequalized"),
+    Some("copper_passive_equalized"),
+    Some("copper_limiting_active_near_far"),
+    Some("copper_limiting_active_far"),
+    Some("copper_limiting_active_near"),
+    Some("copper_linear_active"),
+];
+
+fn tolerance(page: &[u8], offset: usize) -> Option<u64> {
+    let word = u64::from(page[offset - 128]) * 256 + u64::from(page[offset - 127]);
+    (word != 0).then_some(word * 5)
+}
+
+/// CMIS 00h:200 bits 7:5, 00h:212, 01h:140-141, 01h:161 and 01h:162 bits 1:0.
+pub fn cmis_media_details(
+    lower: &[u8],
+    upper_00h: &[u8],
+    page_01h: Option<&[u8]>,
+    edition: Rev,
+) -> MediaDetails {
+    let code = upper_00h[212 - 128];
+    let technology = match (code, (edition.major, edition.minor)) {
+        (0x00..=0x0f, _) => TECHNOLOGIES[usize::from(code)],
+        (0x10, (5, _)) => Some("tunable_c_band"),
+        (0x11, (5, _)) => Some("tunable_l_band"),
+        (0x12, (5, 3..)) => Some("copper_linear_active_near_far"),
+        (0x13, (5, 3..)) => Some("copper_linear_active_far"),
+        (0x14, (5, 3..)) => Some("copper_linear_active_near"),
+        _ => None,
+    };
+    let mut details = MediaDetails {
+        power_class: Some(u64::from(upper_00h[200 - 128] / 32) + 1),
+        technology,
+        ..MediaDetails::default()
+    };
+    if let Some(page) = page_01h.filter(|_| lower[2] < 0x80) {
+        if matches!(lower[85], 1 | 2) {
+            details.tolerance_nm = tolerance(page, 140);
+        }
+        for (side, byte) in [(0, page[161 - 128]), (2, page[162 - 128])] {
+            details.cdr[side] = Some(byte % 2 == 1);
+            details.cdr[side + 1] = (byte % 2 == 1).then_some(byte % 4 == 3);
+        }
+    }
+    details
+}
+
+/// SFF-8636 Rev 2.11/2.12: byte 129 bits 3 (Tx) and 2 (Rx) of Table 6-16, byte
+/// 147 bits 7:4 of Table 6-20 and bytes 188-189 of §6.3.20.
+pub fn sff8636_media_details(upper_00h: &[u8], edition: Rev) -> MediaDetails {
+    assert!(edition.major == 2 && matches!(edition.minor, 11 | 12));
+    let code = upper_00h[147 - 128] / 16;
+    let present = |bit| Some(bit_of(upper_00h[129 - 128], bit));
+    MediaDetails {
+        power_class: None,
+        technology: TECHNOLOGIES[usize::from(code)],
+        tolerance_nm: tolerance(upper_00h, 188).filter(|_| matches!(code, 0..=7 | 9)),
+        cdr: [present(3), None, present(2), None],
+    }
+}
+
+fn bit_of(byte: u8, index: u8) -> bool {
+    byte / (1 << index) % 2 == 1
+}
+
 /// SFF-8024 Table 4-3 connectors that name an optical fibre end. SFF-8636
 /// §6.3.3 takes connector identity from that table. Unknown, reserved,
 /// vendor-specific, copper and "no separable connector" (23h) are absent.

@@ -28,14 +28,14 @@ fn byte142_is_completely_qualified_without_expanding_legacy_planner_scope() {
         assert_eq!(
             byte.is_qualified_none(),
             // Tables 8-26/27/28/29: inactive firmware, fibre lengths,
-            // banks and wavelength. Byte 137 is reserved; Table 8-30
+            // banks, wavelength and (§8.4.4) its tolerance. Byte 137 is reserved; Table 8-30
             // qualifies the characteristics byte 151; Table 8-33 gives
             // the module and lane monitor advertisement bytes 159–160;
             // Table 8-38 gives the media lane assignment options 176–190;
             // Table 8-39 gives application descriptors 9 to 15.
             matches!(
                 offset,
-                128..=129 | 132..=136 | 138..=139 | 142 | 151 | 159..=160 | 176..=190 | 223..=250
+                128..=129 | 132..=136 | 138..=142 | 151 | 159..=160 | 176..=190 | 223..=250
             ),
             "4.0 byte {offset}"
         );
@@ -100,7 +100,7 @@ fn only_source_qualified_bytes_and_addressing_become_passive() {
                 }),
                 "application advertisement byte {offset}"
             );
-        } else if !matches!(offset, 138 | 139 | 142) && !CAPABILITY_BYTES.contains(&offset) {
+        } else if !matches!(offset, 138..=142) && !CAPABILITY_BYTES.contains(&offset) {
             assert!(
                 matches!(
                     footprint.classify_range(range(offset, 1)),
@@ -111,17 +111,20 @@ fn only_source_qualified_bytes_and_addressing_become_passive() {
             assert!(footprint.plan_range(range(offset, 1)).is_err());
         }
     }
-    assert_eq!(
-        footprint
-            .plan_range(range(138, 2))
-            .unwrap()
-            .read
-            .physical_range,
-        range(138, 2)
-    );
+    // Table 8-45: the wavelength alone, and with its tolerance.
+    for len in [2, 4] {
+        assert_eq!(
+            footprint
+                .plan_range(range(138, len))
+                .unwrap()
+                .read
+                .physical_range,
+            range(138, len)
+        );
+    }
     assert!(matches!(
-        footprint.plan_range(range(138, 3)),
-        Err(PlanRefusal::NonPassive { byte: 140, .. })
+        footprint.plan_range(range(137, 2)),
+        Err(PlanRefusal::NonPassive { byte: 137, .. })
     ));
     assert!(matches!(
         footprint.plan_range(range(142, 2)),
@@ -155,15 +158,13 @@ fn only_source_qualified_bytes_and_addressing_become_passive() {
             Err(PlanRefusal::Uncovered { range: requested })
         );
     }
-    for offset in [141, 143] {
-        assert_eq!(
-            footprint.classify_range(range(offset, 1)),
-            Ok(RangeClassified::NonPassive {
-                byte: offset,
-                reason: NonPassiveReason::ReadEffectUnknown
-            })
-        );
-    }
+    assert_eq!(
+        footprint.classify_range(range(143, 1)),
+        Ok(RangeClassified::NonPassive {
+            byte: 143,
+            reason: NonPassiveReason::ReadEffectUnknown
+        })
+    );
     assert!(footprint.classify_range(range(142, 0)).is_err());
     assert!(footprint.plan_range(range(255, 2)).is_err());
 }

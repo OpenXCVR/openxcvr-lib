@@ -194,6 +194,69 @@ enumerations:
       - name: base_t
         code: 6
         description: BASE-T interface; not a synonym for twisted pair.
+  - name: media_technology
+    description: Advertised transmitter device and copper cable technologies.
+    values:
+      - name: vcsel_850nm
+        code: 1
+        description: 850 nm VCSEL.
+      - name: vcsel_1310nm
+        code: 2
+        description: 1310 nm VCSEL.
+      - name: vcsel_1550nm
+        code: 3
+        description: 1550 nm VCSEL.
+      - name: fp_1310nm
+        code: 4
+        description: 1310 nm Fabry-Perot laser.
+      - name: dfb_1310nm
+        code: 5
+        description: 1310 nm distributed feedback laser.
+      - name: dfb_1550nm
+        code: 6
+        description: 1550 nm distributed feedback laser.
+      - name: eml_1310nm
+        code: 7
+        description: 1310 nm externally modulated laser.
+      - name: eml_1550nm
+        code: 8
+        description: 1550 nm externally modulated laser.
+      - name: dfb_1490nm
+        code: 9
+        description: 1490 nm distributed feedback laser.
+      - name: tunable_c_band
+        code: 10
+        description: C-band tunable laser.
+      - name: tunable_l_band
+        code: 11
+        description: L-band tunable laser.
+      - name: copper_unequalized
+        code: 12
+        description: Copper cable without equalization.
+      - name: copper_passive_equalized
+        code: 13
+        description: Copper cable with passive equalization.
+      - name: copper_limiting_active_near_far
+        code: 14
+        description: Copper cable with limiting active equalizers at the near and far ends.
+      - name: copper_limiting_active_far
+        code: 15
+        description: Copper cable with limiting active equalizers at the far end.
+      - name: copper_limiting_active_near
+        code: 16
+        description: Copper cable with limiting active equalizers at the near end.
+      - name: copper_linear_active
+        code: 17
+        description: Copper cable with linear active equalizers, without naming the end.
+      - name: copper_linear_active_near_far
+        code: 18
+        description: Copper cable with linear active equalizers at the near and far ends.
+      - name: copper_linear_active_far
+        code: 19
+        description: Copper cable with linear active equalizers at the far end.
+      - name: copper_linear_active_near
+        code: 20
+        description: Copper cable with linear active equalizers at the near end.
   - name: health_verdict
     description: Verdict computed from a live reading and its thresholds.
     values:

@@ -384,6 +384,11 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
                             ("page-01h-advertising.yaml", 151, Rev::V5_4) => {
                                 ("OIF-CMIS-05.4", "Table 8-50")
                             }
+                            ("page-01h-advertising.yaml", 161 | 162, Rev::V5_4)
+                                if field.name.contains("_cdr_") =>
+                            {
+                                ("OIF-CMIS-05.4", "Table 8-54")
+                            }
                             ("lower-memory.yaml", _, Rev::V5_4) => {
                                 ("OIF-CMIS-05.4", "Tables 8-3 and 8-15")
                             }
@@ -420,6 +425,38 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
                             Rev::V5_1 => ("CMIS5p1_Third_Party_Spec", "§8.4.6", "Table 8-43"),
                             Rev::V5_2 => ("OIF-CMIS-05.2", "§8.4.6", "Table 8-44"),
                             _ => unreachable!("4.0 and 5.3 onwards are checked above"),
+                        };
+                        assert_eq!(
+                            resolved.metadata.read_effect,
+                            Some(ReadEffectMetadata::None),
+                            "{} at {revision:?}",
+                            field.name
+                        );
+                        let provenance = format!("{:?}", resolved.metadata.read_effect_provenance);
+                        for citation in [source, section, table, "row", "pdf_page"] {
+                            assert!(
+                                provenance.contains(citation),
+                                "{} at {revision:?}: {provenance}",
+                                field.name
+                            );
+                        }
+                    } else if [
+                        "tx_cdr_supported",
+                        "tx_cdr_bypass_control_supported",
+                        "rx_cdr_supported",
+                        "rx_cdr_bypass_control_supported",
+                    ]
+                    .contains(&field.name.as_str())
+                    {
+                        // Only the four CDR bits of bytes 161 and 162 are cited
+                        // before 5.3; the other bits stay unqualified.
+                        let (source, section, table) = match revision {
+                            Rev::V3_0 => ("CMIS3p0_Third_Party_Spec", "§1.7.4.10", "Table 46"),
+                            Rev::V4_0 => ("CMIS4p0_Third_Party_Spec", "§8.4.10", "Table 8-34"),
+                            Rev::V5_0 => ("CMIS5p0_Third_Party_Spec", "§8.4.10", "Table 8-47"),
+                            Rev::V5_1 => ("CMIS5p1_Third_Party_Spec", "§8.4.10", "Table 8-47"),
+                            Rev::V5_2 => ("OIF-CMIS-05.2", "§8.4.10", "Table 8-48"),
+                            _ => unreachable!("5.3 onwards is checked above"),
                         };
                         assert_eq!(
                             resolved.metadata.read_effect,
@@ -638,8 +675,10 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
         "31 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None], ChangeSource::Static)"
     ));
     assert!(output_v40.contains("32 => ByteClassification::from_masks(0xff, 0x00, 0x00, 0x00, &[ReadEffect::None], ChangeSource::Static)"));
+    // CMIS 4.0 Table 8-34: only the two CDR bits of byte 161 are cited, so the
+    // byte as a whole is still not qualified.
     assert!(output_v40.contains(
-        "33 => ByteClassification::from_masks(0x00, 0x7f, 0x80, 0x00, &[], ChangeSource::Static)"
+        "33 => ByteClassification::from_masks(0x03, 0x7c, 0x80, 0x00, &[ReadEffect::None], ChangeSource::Static)"
     ));
     assert!(!emit_page_per_rev(&page01, Rev::V3_0).contains("pub fn read_classifications()"));
     for revision in [Rev::V5_0, Rev::V5_1, Rev::V5_2, Rev::V5_4] {

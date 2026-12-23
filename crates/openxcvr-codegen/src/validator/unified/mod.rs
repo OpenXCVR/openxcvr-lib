@@ -131,6 +131,7 @@ pub(super) struct BoundRow {
     pub lsb: Option<EmittedBindingLsb>,
     pub omit_raw: Vec<u64>,
     pub omit_storage_byte: Option<u8>,
+    pub count_offset: u32,
     pub cmis_smf: Option<ResolvedCmisSmf>,
     pub enum_name_before: Option<EnumNameBefore>,
     pub evidence: Vec<(Rev, ResolvedEvidence)>,

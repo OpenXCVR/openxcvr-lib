@@ -55,6 +55,13 @@ A unified concept is a family-independent transceiver property declared under `s
 | `applications.compliance_bit` | — | — | — | — | — | — | — |
 | `applications.compliance_code` | — | — | — | — | — | — | — |
 | `applications.compliance_name` | — | — | — | — | — | — | — |
+| `power_class` | yes | yes | yes | yes | yes | yes | yes |
+| `media_technology` | yes | yes | yes | yes | yes | yes | yes |
+| `wavelength_tolerance_nm` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_cdr_supported` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_cdr_supported` | yes | yes | yes | yes | yes | yes | yes |
+| `tx_cdr_bypass_supported` | yes | yes | yes | yes | yes | yes | yes |
+| `rx_cdr_bypass_supported` | yes | yes | yes | yes | yes | yes | yes |
 | `temperature_c` | yes | yes | yes | yes | yes | yes | yes |
 | `supply_voltage_v` | yes | yes | yes | yes | yes | yes | yes |
 | `tx_power_dbm` | yes | yes | yes | yes | yes | yes | yes |
@@ -343,9 +350,11 @@ A unified concept is a family-independent transceiver property declared under `s
 | `media_side_error_count` | — | `CmisPage14hDiagnosticsResults` | `media_side_error_count_lane_1_4` | 5.0–5.4 (selector-acquired) |
 | `media_side_error_count` | — | `CmisPage14hDiagnosticsResults` | `media_side_error_count_lane_5_8` | 5.0–5.4 (selector-acquired) |
 | `media_side_snr_db` | — | `CmisPage14hDiagnosticsResults` | `media_side_snr` | 5.0–5.4 (selector-acquired) |
+| `media_technology` | — | `CmisPage00hAdministrative` | `media_interface_technology` | 3.0–5.4 |
 | `media_type` | — | `CmisLowerMemory` | `media_type` | 3.0–5.4 |
 | `module_state` | — | `CmisLowerMemory` | `module_state` | 3.0–5.4 |
 | `part_number` | — | `CmisPage00hAdministrative` | `vendor_pn` | 3.0–5.4 |
+| `power_class` | — | `CmisPage00hAdministrative` | `module_power_class` | 3.0–5.4 |
 | `reach.cable_actual` | `scale` | `CmisPage00hAdministrative` | `length_multiplier` | 3.0–5.4 |
 | `reach.cable_actual` | `value` | `CmisPage00hAdministrative` | `base_length` | 3.0–5.4 |
 | `reach.om2` | — | `CmisPage01hAdvertising` | `length_om2` | 3.0–5.4 |
@@ -355,7 +364,9 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.smf` | — | `CmisPage01hAdvertising` | `base_length_smf` | 3.0–5.4 |
 | `running_firmware.major` | — | `CmisLowerMemory` | `module_active_firmware_major_revision` | 4.0–5.4 |
 | `running_firmware.minor` | — | `CmisLowerMemory` | `module_active_firmware_minor_revision` | 4.0–5.4 |
+| `rx_cdr_bypass_supported` | — | `CmisPage01hAdvertising` | `rx_cdr_bypass_control_supported` | 3.0–5.4 |
 | `rx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_rx` | 3.0–5.4 |
+| `rx_cdr_supported` | — | `CmisPage01hAdvertising` | `rx_cdr_supported` | 3.0–5.4 |
 | `rx_los` | — | `CmisPage11hLaneStatus` | `los_flag_rx` | 3.0–5.4 |
 | `rx_power_dbm` | — | `CmisPage11hLaneStatus` | `optical_power_rx` | 3.0–5.4 |
 | `rx_power_dbm_health.high_alarm` | — | `CmisPage02hThresholds` | `optical_power_rx_threshold` | 3.0–5.4 |
@@ -397,7 +408,9 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_bias_ma_health.high_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 3.0–5.4 |
 | `tx_bias_ma_health.low_alarm` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 3.0–5.4 |
 | `tx_bias_ma_health.low_warning` | — | `CmisPage02hThresholds` | `laser_bias_current_threshold` | 3.0–5.4 |
+| `tx_cdr_bypass_supported` | — | `CmisPage01hAdvertising` | `tx_cdr_bypass_control_supported` | 3.0–5.4 |
 | `tx_cdr_lol` | — | `CmisPage11hLaneStatus` | `cdr_lol_flag_tx` | 3.0–5.4 |
+| `tx_cdr_supported` | — | `CmisPage01hAdvertising` | `tx_cdr_supported` | 3.0–5.4 |
 | `tx_disable_control` | — | `CmisPage10hLaneControl` | `output_disable_tx` | 3.0–5.4 |
 | `tx_disabled` | — | `CmisPage10hLaneControl` | `output_disable_tx` | 3.0–5.4 |
 | `tx_fault` | — | `CmisPage11hLaneStatus` | `failure_flag_tx` | 3.0–5.4 |
@@ -414,6 +427,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `vendor_name` | — | `CmisPage00hAdministrative` | `vendor_name` | 3.0–5.4 |
 | `vendor_oui` | — | `CmisPage00hAdministrative` | `vendor_oui` | 3.0–5.4 |
 | `wavelength_nm` | — | `CmisPage01hAdvertising` | `nominal_wavelength` | 3.0–5.4 |
+| `wavelength_tolerance_nm` | — | `CmisPage01hAdvertising` | `wavelength_tolerance` | 3.0–5.4 |
 
 ## SFF-8636
 
@@ -466,6 +480,13 @@ A unified concept is a family-independent transceiver property declared under `s
 | `applications.compliance_bit` | — | — | — | — | — | — | yes | yes |
 | `applications.compliance_code` | — | — | — | — | — | — | yes | yes |
 | `applications.compliance_name` | — | — | — | — | — | — | yes | yes |
+| `power_class` | — | — | — | — | — | — | — | — |
+| `media_technology` | — | — | — | — | — | — | yes | yes |
+| `wavelength_tolerance_nm` | — | — | — | — | — | — | yes | yes |
+| `tx_cdr_supported` | — | — | — | — | — | — | yes | yes |
+| `rx_cdr_supported` | — | — | — | — | — | — | yes | yes |
+| `tx_cdr_bypass_supported` | — | — | — | — | — | — | — | — |
+| `rx_cdr_bypass_supported` | — | — | — | — | — | — | — | — |
 | `temperature_c` | — | — | — | — | — | — | yes | yes |
 | `supply_voltage_v` | — | — | — | — | — | — | yes | yes |
 | `tx_power_dbm` | — | — | — | — | — | — | yes | yes |
@@ -665,6 +686,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `low_power` | — | `Sff8636LowerMemory` | `power_set` | 2.11–2.12 |
 | `low_power_control` | — | `Sff8636LowerMemory` | `power_set` | 2.11–2.12 |
 | `max_power_w` | — | `Sff8636LowerMemory` | `max_power_consumption` | 2.11–2.12 |
+| `media_technology` | — | `Sff8636Page00hUpperAdministrative` | `device_technology` | 2.11–2.12 |
 | `media_type` | — | `Sff8636Page00hUpperAdministrative` | `device_technology` | 2.11–2.12 |
 | `part_number` | — | `Sff8636Page00hUpperAdministrative` | `vendor_pn` | 1.3–2.12 |
 | `reach.cable_actual` | — | `Sff8636Page00hUpperAdministrative` | `length_cable_or_om4` | 2.11–2.12 |
@@ -674,6 +696,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `reach.om4` | — | `Sff8636Page00hUpperAdministrative` | `length_cable_or_om4` | 2.11–2.12 |
 | `reach.smf` | — | `Sff8636Page00hUpperAdministrative` | `length_smf_km` | 2.11–2.12 |
 | `rx_cdr_lol` | — | `Sff8636LowerMemory` | `rx_cdr_lol_flag` | 2.11–2.12 |
+| `rx_cdr_supported` | — | `Sff8636Page00hUpperAdministrative` | `rx_cdr_present` | 2.11–2.12 |
 | `rx_los` | — | `Sff8636LowerMemory` | `rx_los_flag` | 2.11–2.12 |
 | `rx_power_dbm` | — | `Sff8636LowerMemory` | `rx_power_lane` | 2.11–2.12 |
 | `rx_power_dbm_health.high_alarm` | — | `Sff8636Page03hThresholdsAndControls` | `rx_power_threshold` | 2.11–2.12 |
@@ -709,6 +732,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `tx_bias_low_alarm_flag` | — | `Sff8636LowerMemory` | `tx_bias_alarm_warning_flag` | 2.11–2.12 |
 | `tx_bias_low_warning_flag` | — | `Sff8636LowerMemory` | `tx_bias_alarm_warning_flag` | 2.11–2.12 |
 | `tx_cdr_lol` | — | `Sff8636LowerMemory` | `tx_cdr_lol_flag` | 2.11–2.12 |
+| `tx_cdr_supported` | — | `Sff8636Page00hUpperAdministrative` | `tx_cdr_present` | 2.11–2.12 |
 | `tx_disable_control` | — | `Sff8636LowerMemory` | `tx_disable_lane` | 2.11–2.12 |
 | `tx_disabled` | — | `Sff8636LowerMemory` | `tx_disable_lane` | 2.11–2.12 |
 | `tx_fault` | — | `Sff8636LowerMemory` | `tx_fault_flag` | 2.11–2.12 |
@@ -725,6 +749,7 @@ A unified concept is a family-independent transceiver property declared under `s
 | `vendor_name` | — | `Sff8636Page00hUpperAdministrative` | `vendor_name` | 1.3–2.12 |
 | `vendor_oui` | — | `Sff8636Page00hUpperAdministrative` | `vendor_oui` | 1.3–2.12 |
 | `wavelength_nm` | — | `Sff8636Page00hUpperAdministrative` | `wavelength_or_copper_attenuation_2p5_5ghz` | 2.11–2.12 |
+| `wavelength_tolerance_nm` | — | `Sff8636Page00hUpperAdministrative` | `wavelength_tolerance_or_copper_attenuation_7_12p9ghz` | 2.11–2.12 |
 
 ## SFF-8472
 
@@ -777,6 +802,13 @@ A unified concept is a family-independent transceiver property declared under `s
 | `applications.compliance_bit` | — | — | — | — | yes | — | — | yes | yes | yes |
 | `applications.compliance_code` | — | — | — | — | yes | — | — | yes | yes | yes |
 | `applications.compliance_name` | — | — | — | — | yes | — | — | yes | yes | yes |
+| `power_class` | — | — | — | — | — | — | — | — | — | — |
+| `media_technology` | — | — | — | — | — | — | — | — | — | — |
+| `wavelength_tolerance_nm` | — | — | — | — | — | — | — | — | — | — |
+| `tx_cdr_supported` | — | — | — | — | — | — | — | — | — | — |
+| `rx_cdr_supported` | — | — | — | — | — | — | — | — | — | — |
+| `tx_cdr_bypass_supported` | — | — | — | — | — | — | — | — | — | — |
+| `rx_cdr_bypass_supported` | — | — | — | — | — | — | — | — | — | — |
 | `temperature_c` | — | — | — | — | yes | — | — | yes | yes | yes |
 | `supply_voltage_v` | — | — | — | — | yes | — | — | yes | yes | yes |
 | `tx_power_dbm` | — | — | — | — | — | — | — | yes | yes | yes |

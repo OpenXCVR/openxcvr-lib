@@ -646,9 +646,13 @@
     "rx_cdr_present": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 46,
-        "quote": "CDR present in Rx path",
-        "section": "SFF-8636 v2.11 § 6.3.2",
+        "lineage": "Bound at Rev 2.11 and 2.12 only; earlier windows have no cached document.",
+        "pdf_page": [
+          48,
+          49
+        ],
+        "quote": "CDR present in Rx",
+        "section": "SFF-8636 Rev 2.11 and 2.12 § 6.3.2",
         "table": "Table 6-16"
       }
     },
@@ -720,9 +724,13 @@
     "tx_cdr_present": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 46,
-        "quote": "CDR present in Tx path",
-        "section": "SFF-8636 v2.11 § 6.3.2",
+        "lineage": "Bound at Rev 2.11 and 2.12 only; earlier windows have no cached document.",
+        "pdf_page": [
+          48,
+          49
+        ],
+        "quote": "CDR present in Tx",
+        "section": "SFF-8636 Rev 2.11 and 2.12 § 6.3.2",
         "table": "Table 6-16"
       }
     },
@@ -842,10 +850,14 @@
       "minimum": 0,
       "type": "integer",
       "x-openxcvr-provenance": {
-        "pdf_page": 52,
+        "lineage": "Bound at Rev 2.11 and 2.12 only; earlier windows have no cached document.",
+        "pdf_page": [
+          53,
+          55
+        ],
         "quote": "Wavelength Tolerance or Copper Cable Attenuation",
-        "section": "SFF-8636 v2.11 § 6.3.20",
-        "table": "Table 6-15"
+        "section": "SFF-8636 Rev 2.11 and 2.12 § 6.3.20",
+        "table": "Tables 6-15 and 6-20"
       }
     }
   },

@@ -229,6 +229,33 @@ static const char *media_type_name(openxcvr_unified_media_type value) {
     }
 }
 
+static const char *media_technology_name(openxcvr_unified_media_technology value) {
+    switch (value) {
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_NONE: return NULL;
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_VCSEL_850NM: return "vcsel_850nm";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_VCSEL_1310NM: return "vcsel_1310nm";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_VCSEL_1550NM: return "vcsel_1550nm";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_FP_1310NM: return "fp_1310nm";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_DFB_1310NM: return "dfb_1310nm";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_DFB_1550NM: return "dfb_1550nm";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_EML_1310NM: return "eml_1310nm";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_EML_1550NM: return "eml_1550nm";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_DFB_1490NM: return "dfb_1490nm";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_TUNABLE_C_BAND: return "tunable_c_band";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_TUNABLE_L_BAND: return "tunable_l_band";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_UNEQUALIZED: return "copper_unequalized";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_PASSIVE_EQUALIZED: return "copper_passive_equalized";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LIMITING_ACTIVE_NEAR_FAR: return "copper_limiting_active_near_far";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LIMITING_ACTIVE_FAR: return "copper_limiting_active_far";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LIMITING_ACTIVE_NEAR: return "copper_limiting_active_near";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE: return "copper_linear_active";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE_NEAR_FAR: return "copper_linear_active_near_far";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE_FAR: return "copper_linear_active_far";
+    case OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_COPPER_LINEAR_ACTIVE_NEAR: return "copper_linear_active_near";
+    default: assert(!"invalid media_technology value"); return NULL;
+    }
+}
+
 /* Members appear in canonical (UTF-16 sorted) key order at every level;
  * absent members are omitted, never null. */
 static void serialize_standard(struct sbuf *out, const openxcvr_unified_standard *s) {
@@ -390,17 +417,45 @@ static void serialize_media(struct sbuf *out, const openxcvr_unified_media *medi
         sbuf_member(out, &first, "media_lane_count");
         sbuf_uint(out, media->media_lane_count);
     }
+    if (media->has_media_technology) {
+        sbuf_member(out, &first, "media_technology");
+        serialize_enum(out, &media->media_technology.name, media_technology_name(media->media_technology.value));
+    }
     if (media->has_media_type) {
         sbuf_member(out, &first, "media_type");
         serialize_enum(out, &media->media_type.name, media_type_name(media->media_type.value));
+    }
+    if (media->has_power_class) {
+        sbuf_member(out, &first, "power_class");
+        sbuf_uint(out, media->power_class);
     }
     if (media->has_reach) {
         sbuf_member(out, &first, "reach");
         serialize_reach(out, &media->reach);
     }
+    if (media->has_rx_cdr_bypass_supported) {
+        sbuf_member(out, &first, "rx_cdr_bypass_supported");
+        sbuf_str(out, media->rx_cdr_bypass_supported ? "true" : "false");
+    }
+    if (media->has_rx_cdr_supported) {
+        sbuf_member(out, &first, "rx_cdr_supported");
+        sbuf_str(out, media->rx_cdr_supported ? "true" : "false");
+    }
+    if (media->has_tx_cdr_bypass_supported) {
+        sbuf_member(out, &first, "tx_cdr_bypass_supported");
+        sbuf_str(out, media->tx_cdr_bypass_supported ? "true" : "false");
+    }
+    if (media->has_tx_cdr_supported) {
+        sbuf_member(out, &first, "tx_cdr_supported");
+        sbuf_str(out, media->tx_cdr_supported ? "true" : "false");
+    }
     if (media->has_wavelength_nm) {
         sbuf_member(out, &first, "wavelength_nm");
         sbuf_quantity(out, media->wavelength_nm);
+    }
+    if (media->has_wavelength_tolerance_nm) {
+        sbuf_member(out, &first, "wavelength_tolerance_nm");
+        sbuf_quantity(out, media->wavelength_tolerance_nm);
     }
     sbuf_str(out, "}}");
 }

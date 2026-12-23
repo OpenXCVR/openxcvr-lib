@@ -295,7 +295,28 @@ fields:
     bit_width: 4
     type: u4
     enum_ref: Sff8636DeviceTechnology
-    provides: {concept: media_type, since: "2.11"}
+    # Each Table 6-20 entry already carries its media class, so the technology
+    # is stated as evidence over the same code. 8h (Other / Undefined) states none.
+    provides:
+      - { concept: media_type, since: "2.11" }
+      - concept: media_technology
+        since: "2.11"
+        evidence:
+          - { name: nm850_vcsel, when: "device_technology == 0x0", unified: vcsel_850nm }
+          - { name: nm1310_vcsel, when: "device_technology == 0x1", unified: vcsel_1310nm }
+          - { name: nm1550_vcsel, when: "device_technology == 0x2", unified: vcsel_1550nm }
+          - { name: nm1310_fp, when: "device_technology == 0x3", unified: fp_1310nm }
+          - { name: nm1310_dfb, when: "device_technology == 0x4", unified: dfb_1310nm }
+          - { name: nm1550_dfb, when: "device_technology == 0x5", unified: dfb_1550nm }
+          - { name: nm1310_eml, when: "device_technology == 0x6", unified: eml_1310nm }
+          - { name: nm1550_eml, when: "device_technology == 0x7", unified: eml_1550nm }
+          - { name: nm1490_dfb, when: "device_technology == 0x9", unified: dfb_1490nm }
+          - { name: copper_unequalized, when: "device_technology == 0xa", unified: copper_unequalized }
+          - { name: copper_passive_equalized, when: "device_technology == 0xb", unified: copper_passive_equalized }
+          - { name: copper_near_far_limiting_active_equalizers, when: "device_technology == 0xc", unified: copper_limiting_active_near_far }
+          - { name: copper_far_limiting_active_equalizers, when: "device_technology == 0xd", unified: copper_limiting_active_far }
+          - { name: copper_near_limiting_active_equalizers, when: "device_technology == 0xe", unified: copper_limiting_active_near }
+          - { name: copper_linear_active_equalizers, when: "device_technology == 0xf", unified: copper_linear_active }
     template: operational_parameter
     scope: { module: true }
     provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 51, table: "Table 6-20", quote: "Transmitter technology" }

@@ -441,6 +441,13 @@ CONCEPT_CODES = {
     "applications.compliance_bit": 45,
     "applications.compliance_code": 46,
     "applications.compliance_name": 47,
+    "power_class": 312,
+    "media_technology": 313,
+    "wavelength_tolerance_nm": 314,
+    "tx_cdr_supported": 315,
+    "rx_cdr_supported": 316,
+    "tx_cdr_bypass_supported": 317,
+    "rx_cdr_bypass_supported": 318,
     "vdm_observables": 300,
     "vdm_observables.instance": 301,
     "vdm_observables.observable_type": 302,
@@ -911,6 +918,13 @@ class Media(_Area):
     host_lane_count: int | None = None
     media_lane_count: int | None = None
     applications: tuple[Applications, ...] | None = None
+    power_class: int | None = None
+    media_technology: Enumerated | None = None
+    wavelength_tolerance_nm: float | None = None
+    tx_cdr_supported: bool | None = None
+    rx_cdr_supported: bool | None = None
+    tx_cdr_bypass_supported: bool | None = None
+    rx_cdr_bypass_supported: bool | None = None
 
 Media._fields = {
     "connector": ("enumeration", ("sc", "fibre_channel_style_1_copper", "fibre_channel_style_2_copper", "bnc_tnc", "fibre_channel_coax_headers", "fiber_jack", "lc", "mt_rj", "mu", "sg", "optical_pigtail", "mpo_1x12", "mpo_2x16", "hssdc_ii", "copper_pigtail", "rj45", "no_separable_connector", "mxc_2x16", "cs_optical", "sn_optical", "mpo_2x12", "mpo_1x16",)),
@@ -921,6 +935,13 @@ Media._fields = {
     "host_lane_count": int,
     "media_lane_count": int,
     "applications": ("list", Applications),
+    "power_class": int,
+    "media_technology": ("enumeration", ("vcsel_850nm", "vcsel_1310nm", "vcsel_1550nm", "fp_1310nm", "dfb_1310nm", "dfb_1550nm", "eml_1310nm", "eml_1550nm", "dfb_1490nm", "tunable_c_band", "tunable_l_band", "copper_unequalized", "copper_passive_equalized", "copper_limiting_active_near_far", "copper_limiting_active_far", "copper_limiting_active_near", "copper_linear_active", "copper_linear_active_near_far", "copper_linear_active_far", "copper_linear_active_near",)),
+    "wavelength_tolerance_nm": float,
+    "tx_cdr_supported": bool,
+    "rx_cdr_supported": bool,
+    "tx_cdr_bypass_supported": bool,
+    "rx_cdr_bypass_supported": bool,
 }
 
 @dataclass(frozen=True, slots=True)
@@ -1284,6 +1305,13 @@ _CONCEPT_TYPES = {
     "applications.compliance_bit": int,
     "applications.compliance_code": int,
     "applications.compliance_name": str,
+    "power_class": int,
+    "media_technology": ("enumeration", ("vcsel_850nm", "vcsel_1310nm", "vcsel_1550nm", "fp_1310nm", "dfb_1310nm", "dfb_1550nm", "eml_1310nm", "eml_1550nm", "dfb_1490nm", "tunable_c_band", "tunable_l_band", "copper_unequalized", "copper_passive_equalized", "copper_limiting_active_near_far", "copper_limiting_active_far", "copper_limiting_active_near", "copper_linear_active", "copper_linear_active_near_far", "copper_linear_active_far", "copper_linear_active_near",)),
+    "wavelength_tolerance_nm": float,
+    "tx_cdr_supported": bool,
+    "rx_cdr_supported": bool,
+    "tx_cdr_bypass_supported": bool,
+    "rx_cdr_bypass_supported": bool,
     "vdm_observables": ("list", VdmObservables),
     "vdm_observables.instance": int,
     "vdm_observables.observable_type": int,

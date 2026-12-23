@@ -131,6 +131,7 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool suppli
         {OPENXCVR_UNIFIED_CONCEPT_TX_DISABLE_CONTROL, OPENXCVR_UNIFIED_CONCEPT_APPLY_STAGED_APPLICATION},
         {OPENXCVR_UNIFIED_CONCEPT_RUNNING_FIRMWARE, OPENXCVR_UNIFIED_CONCEPT_FIRMWARE_MANAGEMENT_MAX_DURATION_COPY_MS},
         {OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES, OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_WARNING},
+        {OPENXCVR_UNIFIED_CONCEPT_POWER_CLASS, OPENXCVR_UNIFIED_CONCEPT_RX_CDR_BYPASS_SUPPORTED},
     };
     const size_t range_count = sizeof(ranges) / sizeof(*ranges);
     size_t expected_count = 0;
@@ -139,7 +140,7 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool suppli
         expected_count += (size_t)(ranges[i][1] - ranges[i][0] + 1);
     }
     assert(caps && caps->size == sizeof(*caps) && caps->version == 1 && caps->count == expected_count);
-    bool seen[OPENXCVR_UNIFIED_CONCEPT_VDM_OBSERVABLES_LOW_WARNING + 1] = {false};
+    bool seen[OPENXCVR_UNIFIED_CONCEPT_RX_CDR_BYPASS_SUPPORTED + 1] = {false};
     for (size_t i = 0; i < caps->count; ++i) {
         const openxcvr_unified_concept c = caps->items[i].concept;
         size_t k = 0;
@@ -230,6 +231,22 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool suppli
                      supplies_wavelength ? 0 : cmis ? OPENXCVR_UNIFIED_REASON_NOT_SUPPLIED : OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE);
     check_capability(caps, OPENXCVR_UNIFIED_CONCEPT_MEDIA_TYPE, cmis,
                      cmis ? 0 : OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE);
+    /* SFF-8636 binds four of these in verified editions only; SFF-8472 none. */
+    const openxcvr_unified_concept details[] = {
+        OPENXCVR_UNIFIED_CONCEPT_POWER_CLASS, OPENXCVR_UNIFIED_CONCEPT_MEDIA_TECHNOLOGY,
+        OPENXCVR_UNIFIED_CONCEPT_WAVELENGTH_TOLERANCE_NM,
+        OPENXCVR_UNIFIED_CONCEPT_TX_CDR_SUPPORTED, OPENXCVR_UNIFIED_CONCEPT_RX_CDR_SUPPORTED,
+        OPENXCVR_UNIFIED_CONCEPT_TX_CDR_BYPASS_SUPPORTED, OPENXCVR_UNIFIED_CONCEPT_RX_CDR_BYPASS_SUPPORTED,
+    };
+    for (size_t i = 0; i < sizeof(details) / sizeof(*details); ++i) {
+        assert(details[i] == (openxcvr_unified_concept)(OPENXCVR_UNIFIED_CONCEPT_POWER_CLASS + i));
+        /* Power class and technology are on Page 00h, the rest on Page 01h. */
+        const bool supported = cmis && (i < 2 || supplies_wavelength);
+        const bool qsfp_bound = f->family == OPENXCVR_UNIFIED_FAMILY_SFF_8636 && i >= 1 && i <= 4;
+        check_capability(caps, details[i], supported,
+                         supported ? 0 : cmis ? OPENXCVR_UNIFIED_REASON_NOT_SUPPLIED
+                         : qsfp_bound ? OPENXCVR_UNIFIED_REASON_REVISION_HAS_NONE : OPENXCVR_UNIFIED_REASON_FAMILY_HAS_NONE);
+    }
     for (size_t i = 0; i < sizeof(new_reaches) / sizeof(*new_reaches); ++i) {
         assert(new_reaches[i] == (openxcvr_unified_concept)(previous_count + 1 + i));
         const bool qsfp_bound = new_reaches[i] == OPENXCVR_UNIFIED_CONCEPT_REACH_OM1
@@ -293,6 +310,18 @@ static void check(openxcvr_unified_xcvr *h, const struct fixture *f, bool suppli
     if (supplies_wavelength) {
         /* CMIS 5.3 Page 01h bytes 138–139: 0x78ea in 0.05 nm units. */
         assert(media->wavelength_nm > 1547.699999 && media->wavelength_nm < 1547.700001);
+        /* Bytes 140–141: 0x821e in 0.005 nm units. */
+        assert(media->wavelength_tolerance_nm > 166.549999 && media->wavelength_tolerance_nm < 166.550001);
+        /* Bytes 161 and 162 bits 1:0 = 01b: a CDR that cannot be bypassed. */
+        assert(media->tx_cdr_supported && media->has_tx_cdr_bypass_supported && !media->tx_cdr_bypass_supported);
+        assert(media->rx_cdr_supported && media->has_rx_cdr_bypass_supported && !media->rx_cdr_bypass_supported);
+    }
+    assert(media->has_wavelength_tolerance_nm == supplies_wavelength);
+    assert(media->has_tx_cdr_supported == supplies_wavelength && media->has_rx_cdr_supported == supplies_wavelength);
+    assert(media->has_power_class == cmis && media->has_media_technology == cmis);
+    if (cmis) { /* 00h:200 bits 7:5 = 111b; 00h:212 = 10h. */
+        assert(media->power_class == 8);
+        assert(media->media_technology.value == OPENXCVR_UNIFIED_MEDIA_TECHNOLOGY_TUNABLE_C_BAND);
     }
     assert(openxcvr_unified_read_media_json(h, &json, &len) == 0);
     assert(len == strlen(json));
@@ -312,10 +341,11 @@ static int32_t read_bytes(void *ctx, uint8_t addr, uint8_t page, uint8_t bank, u
     if ((addr != 0x50 && !(addr == 0xa0 && page == 0)) || bank) { return -5; }
     /* The CMIS 5.3 recorder supplies only the Page 01h reads exercised here,
      * including laser observable (145), RX measurement type (151),
-     * status controls/flag advertisements (155, 157/158), and scalar/optical advertisements (159/160). */
+     * status controls/flag advertisements (155, 157/158), scalar/optical advertisements (159/160),
+     * the CDR advertisements (161/162) and the wavelength with its tolerance (138-141). */
     if (addr == 0x50 && page == 1 && t->page01 &&
         ((len == 1 && (offset == 132 || offset == 137 || offset == 142 || offset == 145 || offset == 151 || offset == 155 || offset == 175))
-         || (offset == 138 && len == 2) || (offset >= 157 && offset <= 160 && len <= 161u - offset))) {
+         || (offset == 138 && len == 4) || (offset >= 157 && offset <= 162 && len <= 163u - offset))) {
         memcpy(buf, t->page01 + (offset - 128), len); return 0;
     }
     /* Capability acquisition reads advertisements, never measurements. */
