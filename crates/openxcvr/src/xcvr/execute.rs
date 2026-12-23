@@ -109,11 +109,12 @@ pub fn apply_application_select(
                     StepFailure::Procedure(reason) => reason.to_string(),
                     reason => format!("Application selection stopped: {reason:?}"),
                 };
-                return Err(XcvrError::new(
+                let error = XcvrError::new(
                     ErrorKind::InvalidData,
                     Some("application_selection".into()),
                     message,
-                ));
+                );
+                return Err(if wrote { after_write(error) } else { error });
             }
             StepAction::Wait { min, max } => {
                 thread::sleep(POLL.clamp(*min, *max));
@@ -141,10 +142,13 @@ pub fn apply_application_select(
     }
 }
 
-/// Send one CDB command and wait up to `timeout` for the module to complete it.
+/// Send one CDB command and wait up to `timeout`, but at least 80 ms, for the module to
+/// complete it.
 ///
 /// `standard` must be the one the module was opened under; a module that now reports
-/// another revision, or that advertises no CDB, is refused before anything is written.
+/// another revision, or that advertises no CDB, is refused before anything is written. So
+/// is one that starts a command only on a whole two-byte write, unless the transport
+/// promises that with [`Transport::keeps_short_writes_whole`].
 /// A command the module completes with a failure status is an answer, not an error. A
 /// module without background support does not answer reads while it works, so a failed
 /// poll counts as not finished.
@@ -178,25 +182,32 @@ pub fn run_cdb(
             "The module no longer reports the revision it was opened under.".into(),
         ));
     }
-    // Page 01h byte 163 bits 7-6: the number of CDB instances; 3 is reserved. Flat memory
-    // (Lower byte 2 bit 7) has no Page 01h to ask.
+    // Page 01h byte 163 bits 7-6: the number of CDB instances; 3 is reserved. Byte 165
+    // bit 7: only one write of both opcode bytes starts a command. Flat memory (Lower byte 2
+    // bit 7) has no Page 01h to ask.
     let advertised = Range {
         page: 1,
-        ..lower(163, 1)
+        ..lower(163, 3)
     };
-    let supported = header[2] & 0x80 == 0
-        && matches!(
-            read(transport, advertised).map_err(|e| transport_error(e, false))?[0] >> 6,
-            1 | 2
-        );
-    if !supported {
+    let advertised = match header[2] & 0x80 {
+        0 => read(transport, advertised).map_err(|e| transport_error(e, false))?,
+        _ => vec![0; 3],
+    };
+    if !matches!(advertised[0] >> 6, 1 | 2) {
         return Err(refused(
             ErrorKind::Unsupported,
             "The module advertises no CDB support.".into(),
         ));
     }
+    if advertised[2] & 0x80 != 0 && !transport.keeps_short_writes_whole() {
+        return Err(refused(
+            ErrorKind::Unsupported,
+            "The module starts a CDB command only on one two-byte write, which this transport \
+             may split."
+                .into(),
+        ));
+    }
 
-    let mut start = None;
     let mut wrote = false;
     loop {
         let result = match plan.action() {
@@ -208,19 +219,19 @@ pub fn run_cdb(
                 }
                 result
             }
-            TransferStep::Poll { range, .. } => loop {
-                let start = *start.get_or_insert_with(|| {
-                    thread::sleep(CDB_CAPTURE);
-                    Instant::now()
-                });
-                let last = start.elapsed() >= timeout;
-                match read(transport, range) {
-                    Ok(bytes) if !is_cdb_busy(bytes[0]) => break Ok(Transferred::Read(bytes)),
-                    Ok(_) if last => return Err(cdb_error(CdbError::Timeout, true)),
-                    Err(e) if last => return Err(transport_error(e, true)),
-                    _ => thread::sleep(POLL),
+            TransferStep::Poll { range, .. } => {
+                let start = Instant::now();
+                thread::sleep(CDB_CAPTURE);
+                loop {
+                    let last = start.elapsed() >= timeout;
+                    match read(transport, range) {
+                        Ok(bytes) if !is_cdb_busy(bytes[0]) => break Ok(Transferred::Read(bytes)),
+                        Ok(_) if last => return Err(cdb_error(CdbError::Timeout, true)),
+                        Err(e) if last => return Err(transport_error(e, true)),
+                        _ => thread::sleep(POLL),
+                    }
                 }
-            },
+            }
             _ => return Err(refused(ErrorKind::InvalidData, "Unknown CDB step.".into())),
         };
         let step = plan.step(Ok(
@@ -272,6 +283,12 @@ fn transport_error(error: ModuleError, wrote: bool) -> XcvrError {
     unified.with_transport_source(source)
 }
 
+/// Marks a failure that the module reported after a write of the same operation succeeded.
+fn after_write(error: XcvrError) -> XcvrError {
+    let source = TransportError::new(TransportErrorKind::Protocol, error.message()).uncertain();
+    error.with_transport_source(source)
+}
+
 fn cdb_error(error: CdbError, wrote: bool) -> XcvrError {
     let kind = match error {
         CdbError::Transport(e) => return transport_error(e, wrote),
@@ -287,7 +304,7 @@ fn cdb_error(error: CdbError, wrote: bool) -> XcvrError {
         CdbError::Busy => TransportErrorKind::Busy,
         CdbError::Timeout => TransportErrorKind::Timeout,
         // The module ran the command, but its reply cannot be used.
-        _ if wrote => TransportErrorKind::Protocol,
+        _ if wrote => return after_write(unified),
         _ => return unified,
     };
     let mut source = TransportError::new(transport_kind, unified.message());

@@ -30,6 +30,8 @@ struct Module {
     silent_reads: u32,
     /// Index of the write that fails.
     failing_write: Option<usize>,
+    /// What the transport promises about a two-byte write.
+    whole_writes: bool,
     /// CDB statuses after the trigger, in order; the last one stays.
     statuses: Vec<u8>,
     /// Page 9Fh from byte 134, published with the final status.
@@ -44,13 +46,14 @@ impl Module {
             discards_writes: false,
             silent_reads: 0,
             failing_write: None,
+            whole_writes: false,
             statuses: vec![1],
             reply: vec![0, 0],
         };
         module.put(0, 0, &[0x19, 0x53, 0, 6]);
         module.put(0, 26, &[0x40]);
         module.put(0, 37, &[1]);
-        module.put(1, 163, &[0x40]);
+        module.put(1, 163, &[0x40, 0, 0]);
         module
     }
 
@@ -119,6 +122,10 @@ impl Transport for Module {
 
     fn probe(&mut self) -> Result<(), ModuleError> {
         panic!("nothing here probes")
+    }
+
+    fn keeps_short_writes_whole(&self) -> bool {
+        self.whole_writes
     }
 }
 
@@ -249,6 +256,17 @@ fn a_cdb_command_returns_the_modules_verified_answer() {
         ]
     );
 
+    // This one starts a command only on a whole two-byte write.
+    let mut whole = Module::new();
+    whole.put(1, 165, &[0x80]);
+    whole.whole_writes = true;
+    assert_eq!(
+        run_cdb(&mut whole, STANDARD, 0x0041, &[], SOON)
+            .unwrap()
+            .status,
+        1
+    );
+
     // The module's refusal is an answer too.
     let mut refusing = Module::new();
     refusing.statuses = vec![0x81, 0x45];
@@ -312,6 +330,11 @@ fn a_cdb_command_is_refused_before_anything_is_written() {
             kind(ErrorKind::Unsupported)
         );
     }
+    // An untriggered command would leave the last one's success in place.
+    assert_eq!(
+        refused(|m| m.put(1, 165, &[0x80]), STANDARD, 0x0041, &[]),
+        kind(ErrorKind::Unsupported)
+    );
     assert_eq!(
         refused(|m| m.put(0, 2, &[0x80]), STANDARD, 0x0041, &[]),
         kind(ErrorKind::Unsupported)

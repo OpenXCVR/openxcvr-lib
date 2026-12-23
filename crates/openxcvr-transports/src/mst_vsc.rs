@@ -26,9 +26,10 @@
 //! NVIDIA's tools share the mailbox through a hardware semaphore. The ASIC keeps the first
 //! ticket written while the semaphore is free and ignores every other write until it is
 //! cleared. This transport never clears another owner's ticket. It holds its own for one
-//! request, with signals blocked so an interrupt cannot strand it, and clears it only once
-//! the ASIC reports the mailbox idle. If the ASIC never does, the ticket stays: releasing a
-//! mailbox that is still executing could corrupt the next owner's request.
+//! request, with signals blocked on the calling thread so an interrupt cannot strand it, and
+//! clears it only once the ASIC reports the mailbox idle. If the ASIC never does, the ticket
+//! stays: releasing a mailbox that is still executing could corrupt the next owner's request.
+//! A process with other threads must not exit while one of them is in a call here.
 //!
 //! # Writes and errors
 //!
@@ -44,7 +45,7 @@ use std::io;
 use std::os::fd::{AsFd, AsRawFd};
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -222,6 +223,11 @@ impl Transport for MstModule {
         self.0.write(slave_addr, page, bank, offset, data)
     }
 
+    /// One `MCIA` request carries the write.
+    fn keeps_short_writes_whole(&self) -> bool {
+        true
+    }
+
     fn probe(&mut self) -> std::result::Result<(), ModuleError> {
         self.0.probe()
     }
@@ -334,7 +340,6 @@ struct Asic<I> {
     io: I,
     abi: Abi,
     timing: Timing,
-    ticket: u32,
     /// Largest request the mailbox accepts.
     capacity: usize,
     chip: &'static str,
@@ -350,7 +355,6 @@ impl<I: MstIoctl> Asic<I> {
             io,
             abi,
             timing,
-            ticket: new_ticket(),
             capacity: BUFFER,
             chip: "",
             firmware: String::new(),
@@ -572,29 +576,43 @@ impl<I: MstIoctl> Asic<I> {
     }
 }
 
+/// Handles in this process share one ticket, which the hardware cannot tell apart, so they
+/// take turns here first.
+static TURN: Mutex<()> = Mutex::new(());
+
+/// The process ID, which other tools use as their ticket, plus a high bit.
+fn ticket() -> u32 {
+    1 << 30 | std::process::id()
+}
+
 /// Ownership of the mailbox for one request.
 struct Held<'a, I: MstIoctl> {
     asic: &'a mut Asic<I>,
-    _signals: SignalsBlocked,
+    /// Present from the first moment the ASIC may hold the ticket.
+    signals: Option<SignalsBlocked>,
+    _turn: MutexGuard<'static, ()>,
 }
 
 impl<'a, I: MstIoctl> Held<'a, I> {
     fn acquire(asic: &'a mut Asic<I>) -> Result<Self> {
+        let mut held = Self {
+            asic,
+            signals: None,
+            _turn: TURN.lock().unwrap_or_else(PoisonError::into_inner),
+        };
         let start = Instant::now();
         loop {
-            let mut owner = asic.read4(AS_SEMAPHORE, 0)?;
+            let mut owner = held.asic.read4(AS_SEMAPHORE, 0)?;
             if owner == 0 {
-                let signals = SignalsBlocked::new();
-                asic.write4(AS_SEMAPHORE, 0, asic.ticket)?;
-                owner = asic.read4(AS_SEMAPHORE, 0)?;
-                if owner == asic.ticket {
-                    return Ok(Self {
-                        asic,
-                        _signals: signals,
-                    });
+                held.signals = Some(SignalsBlocked::new());
+                held.asic.write4(AS_SEMAPHORE, 0, ticket())?;
+                owner = held.asic.read4(AS_SEMAPHORE, 0)?;
+                if owner == ticket() {
+                    return Ok(held);
                 }
+                held.signals = None;
             }
-            if start.elapsed() >= asic.timing.semaphore {
+            if start.elapsed() >= held.asic.timing.semaphore {
                 return Err(Error::new(
                     ErrorKind::Busy,
                     format!(
@@ -602,22 +620,30 @@ impl<'a, I: MstIoctl> Held<'a, I> {
                     ),
                 ));
             }
-            thread::sleep(asic.timing.poll);
+            thread::sleep(held.asic.timing.poll);
         }
+    }
+
+    /// Whether the ticket is gone. The mailbox must be idle before it can go.
+    fn release(&mut self) -> Result<bool> {
+        if self.asic.read4(AS_SEMAPHORE, 0)? != ticket() {
+            return Ok(true);
+        }
+        if self.asic.read4(AS_ICMD, CONTROL)? & BUSY != 0 {
+            return Ok(false);
+        }
+        self.asic.write4(AS_SEMAPHORE, 0, 0)?;
+        Ok(true)
     }
 }
 
 impl<I: MstIoctl> Drop for Held<'_, I> {
     fn drop(&mut self) {
         let start = Instant::now();
-        loop {
-            if matches!(self.asic.read4(AS_ICMD, CONTROL), Ok(control) if control & BUSY == 0) {
-                let _ = self.asic.write4(AS_SEMAPHORE, 0, 0);
-                return;
-            }
-            if start.elapsed() >= self.asic.timing.drain {
-                return;
-            }
+        while self.signals.is_some()
+            && !matches!(self.release(), Ok(true))
+            && start.elapsed() < self.asic.timing.drain
+        {
             thread::sleep(self.asic.timing.poll);
         }
     }
@@ -960,14 +986,6 @@ fn detect_abi(io: &mut impl MstIoctl) -> Result<Abi> {
         ErrorKind::Unsupported,
         "the device answers neither known mst driver interface",
     ))
-}
-
-/// A semaphore ticket no other live handle uses: the process ID, which other tools use as
-/// theirs, plus a high bit and a per-process count.
-fn new_ticket() -> u32 {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let count = NEXT.fetch_add(1, Ordering::Relaxed) & 0xff;
-    1 << 30 | (std::process::id() & 0x3f_ffff) << 8 | count
 }
 
 fn operation_error(register: u16, status: u8) -> Error {

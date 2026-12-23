@@ -82,6 +82,9 @@ the public Git history are recorded in the initial public snapshot
   `openxcvr_unified_transport_read` and `_transport_write` carry it too.
 - `openxcvr_cmis::adapter::CdbRawPlan` plans a CDB exchange for an opcode
   given at run time, with the framing and checks of the typed plans.
+- `Transport::keeps_short_writes_whole` says whether a two-byte write reaches
+  the module as one transfer. It answers `false` unless a transport overrides
+  it. `run_cdb` needs it for modules that start a command only that way.
 - `open_sx_core` and `open_sx_core_transport`, over the new
   `openxcvr_transports::sx_core::SxCoreEeprom`, reach modules on NVIDIA
   Spectrum switches through the `sx_core` driver's per-page files, where no
@@ -222,6 +225,13 @@ the public Git history are recorded in the initial public snapshot
 
 ### Fixed
 
+- Live CMIS modules before 5.3 now report temperature and supply voltage,
+  and applications 9 to 15. The live reader refused those bytes because their
+  read effect was cited for 5.3 and 5.4 only; a capture always decoded them.
+- `plan_low_power`, `plan_tx_disable`, `plan_reset` and
+  `plan_application_provision` work on a handle that the library opened from
+  a device, such as `open_mst` or `open_sx_core`. They returned
+  `Unsupported`, although a plan writes nothing.
 - SFF-8636 raw read planning on older paged revisions without a supported
   selector layout reports unsupported page selection for upper reads, even
   on Page 00h.

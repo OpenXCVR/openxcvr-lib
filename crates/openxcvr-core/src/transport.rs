@@ -42,6 +42,13 @@ pub trait Transport {
     /// Check that the device answers (for backends that can prove it);
     /// implementations without a cheaper check may read a known byte.
     fn probe(&mut self) -> Result<(), ModuleError>;
+
+    /// Whether a two-byte write reaches the module as one transfer. Some modules
+    /// start a CDB command only then; a transport that splits writes, or cannot
+    /// tell, must answer `false`.
+    fn keeps_short_writes_whole(&self) -> bool {
+        false
+    }
 }
 
 /// In-memory, read-only transport for unit tests and offline fixture decode.

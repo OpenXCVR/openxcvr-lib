@@ -359,6 +359,7 @@ fn the_library_carries_out_a_selection_when_asked() {
         apply_application_select(&mut Direct(&mut rejecting), &mut self::plan()).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidData);
     assert!(error.message().contains("Lane 2"), "{error}");
+    assert!(error.transport_detail().unwrap().write_may_have_applied);
 
     let mut failing = Module::new();
     failing.advertise_nad();

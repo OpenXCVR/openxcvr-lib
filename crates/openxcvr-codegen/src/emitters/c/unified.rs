@@ -604,7 +604,8 @@ void openxcvr_unified_procedure_free(openxcvr_unified_procedure *step);
 
 /* These calls carry out one plan on a live transport and block until it ends. They keep no
  * state and never repeat a write. A failure is not a rollback. timeout_ms bounds the wait
- * after the last write, not the transfers themselves.
+ * after the last write, not the transfers themselves. For run_cdb it is at least 80 ms, the
+ * time a module may take to show that it has started.
  * apply_control writes the plan, then reads its confirmations until they hold: CONFIRMED,
  * or UNCHANGED when they already held before the write. NOT_HELD means the module, or a
  * switch that manages it, refused or replaced the write; it is a result, not an error.
@@ -613,7 +614,8 @@ void openxcvr_unified_procedure_free(openxcvr_unified_procedure *step);
  * run_cdb sends one CMIS CDB command with its local payload (at most 120 bytes). xcvr
  * supplies the revision and must be the same module. A command the module completes with a
  * failure is a reply: status is then 40h or above and bytes is empty. A reply in extended
- * payload pages includes its page padding.
+ * payload pages includes its page padding. Some modules start a command only on one two-byte
+ * write; for them, a transport that may split writes, such as an I2C one, is UNSUPPORTED.
  */
 int32_t openxcvr_unified_apply_control(openxcvr_unified_live_transport *transport, const openxcvr_unified_control_plan *plan, uint32_t timeout_ms, openxcvr_unified_control_outcome *out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_apply_select_application(openxcvr_unified_live_transport *transport, openxcvr_unified_procedure *procedure, openxcvr_unified_error **err);

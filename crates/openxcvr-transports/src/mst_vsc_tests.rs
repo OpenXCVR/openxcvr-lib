@@ -60,6 +60,14 @@ struct Fake {
     /// `MCIA` requests seen: (method, device, page, bank, offset, size).
     mcia: Vec<(u8, u8, u8, u8, u8, u8)>,
     released_while_busy: bool,
+    /// The next register access of this kind fails once.
+    fail_once: Option<Access>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Access {
+    CheckClaim,
+    Release,
 }
 
 #[derive(Clone)]
@@ -103,6 +111,7 @@ impl Shared {
             done_at: None,
             mcia: Vec::new(),
             released_while_busy: false,
+            fail_once: None,
         })))
     }
 
@@ -144,10 +153,11 @@ impl Fake {
         } else if request == abi.read4 {
             arg[2] = self.read4(arg[0], arg[1])?;
         } else if request == abi.write4 {
-            self.write4(arg[0], arg[1], arg[2]);
+            self.write4(arg[0], arg[1], arg[2])?;
         } else if request == abi.read_buffer || request == abi.write_buffer {
             assert_eq!((arg[0], arg[1]), (AS_ICMD, MAILBOX));
             assert_ne!(self.semaphore, 0, "mailbox touched without the semaphore");
+            assert!(TURN.try_lock().is_err(), "mailbox touched out of turn");
             assert_eq!(self.control & BUSY, 0, "mailbox touched while executing");
             let length = arg[2] as usize;
             assert!(length <= 256 && length % 4 == 0);
@@ -183,6 +193,9 @@ impl Fake {
                 Ok(self.control)
             }
             (AS_SEMAPHORE, 0) => {
+                if self.semaphore != 0 && self.fails(Access::CheckClaim) {
+                    return Err(io::Error::from_raw_os_error(libc::EIO));
+                }
                 match &mut self.foreign_release {
                     Some(0) => {
                         self.semaphore = 0;
@@ -197,8 +210,19 @@ impl Fake {
         }
     }
 
-    fn write4(&mut self, space: u32, offset: u32, value: u32) {
+    fn fails(&mut self, access: Access) -> bool {
+        let fails = self.fail_once == Some(access);
+        if fails {
+            self.fail_once = None;
+        }
+        fails
+    }
+
+    fn write4(&mut self, space: u32, offset: u32, value: u32) -> io::Result<()> {
         match (space, offset) {
+            (AS_SEMAPHORE, 0) if value == 0 && self.fails(Access::Release) => {
+                return Err(io::Error::from_raw_os_error(libc::EIO));
+            }
             (AS_SEMAPHORE, 0) if value == 0 => {
                 self.released_while_busy |= self.control & BUSY != 0;
                 self.semaphore = 0;
@@ -224,6 +248,7 @@ impl Fake {
             }
             _ => panic!("write to unknown space {space:#x} offset {offset:#x}"),
         }
+        Ok(())
     }
 
     fn execute(&mut self) {
@@ -631,7 +656,7 @@ fn a_mailbox_that_cannot_be_shown_idle_stays_locked() {
         let mut module = fake.module();
         fake.clone().set(|f| f.engine = engine);
         assert_eq!(failure(module.write(0x50, 0, 0, 26, &[0])), (kind, true));
-        assert_eq!(fake.semaphore(), module.asic.ticket);
+        assert_eq!(fake.semaphore(), ticket());
         assert!(!fake.0.borrow().released_while_busy);
     }
 }
@@ -675,10 +700,16 @@ fn signals_are_blocked_only_while_the_mailbox_is_held() {
 }
 
 #[test]
-fn tickets_differ_between_handles_and_from_process_ids() {
-    let (a, b) = (new_ticket(), new_ticket());
-    assert_ne!(a, b);
-    assert!(a > 1 << 22 && b > 1 << 22);
+fn one_failed_register_access_does_not_strand_the_ticket() {
+    for (access, succeeds) in [(Access::CheckClaim, false), (Access::Release, true)] {
+        let fake = Shared::new();
+        let mut module = fake.module();
+        fake.clone().set(|f| f.fail_once = Some(access));
+        assert_eq!(module.write(0x50, 0, 0, 26, &[0]).is_ok(), succeeds);
+        assert!(fake.0.borrow().fail_once.is_none());
+        assert_eq!(fake.semaphore(), 0);
+        module.probe().unwrap();
+    }
 }
 
 #[test]
