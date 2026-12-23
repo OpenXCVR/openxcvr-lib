@@ -286,6 +286,8 @@ fn cdb_error(error: CdbError, wrote: bool) -> XcvrError {
     let transport_kind = match error {
         CdbError::Busy => TransportErrorKind::Busy,
         CdbError::Timeout => TransportErrorKind::Timeout,
+        // The module ran the command, but its reply cannot be used.
+        _ if wrote => TransportErrorKind::Protocol,
         _ => return unified,
     };
     let mut source = TransportError::new(transport_kind, unified.message());

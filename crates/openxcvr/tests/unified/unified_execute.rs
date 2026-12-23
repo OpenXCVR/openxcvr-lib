@@ -274,6 +274,9 @@ fn a_cdb_command_without_a_trustworthy_answer_is_an_error() {
     corrupt.reply = vec![1, 0, 7];
     let error = run_cdb(&mut corrupt, STANDARD, 0x0041, &[], SOON).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidData);
+    let detail = error.transport_detail().unwrap();
+    assert_eq!(detail.kind, TransportErrorKind::Protocol);
+    assert!(detail.write_may_have_applied, "the module ran the command");
 
     let mut gone = Module::new();
     gone.failing_write = Some(1);

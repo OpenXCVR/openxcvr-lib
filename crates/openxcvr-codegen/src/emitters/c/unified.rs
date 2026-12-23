@@ -517,8 +517,8 @@ int32_t openxcvr_unified_check_support(openxcvr_unified_xcvr *xcvr, openxcvr_uni
 int32_t openxcvr_unified_check_support_json(openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, char **json, size_t *len);
 int32_t openxcvr_unified_get_value_json(openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, char **json, size_t *len);
 int32_t openxcvr_unified_error_to_json(const openxcvr_unified_error *error, char **json, size_t *len);
-/* What the transport reported, with kind NONE when the failure was not a transfer. After
- * write_may_have_applied, read back before writing again. */
+/* How a transfer or the reply to a command failed; kind is NONE for any other failure.
+ * After write_may_have_applied, read back before writing again. */
 int32_t openxcvr_unified_error_transport(const openxcvr_unified_error *error, openxcvr_unified_transport_error *out);
 void openxcvr_unified_error_free(openxcvr_unified_error *error);
 void openxcvr_unified_string_free(char *string);
