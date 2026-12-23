@@ -197,12 +197,10 @@ impl Transport for Counting {
                 .entry((page, byte as u8))
                 .or_default() += 1;
         }
-        let page = self.pages.get(&page).unwrap_or_else(|| {
-            panic!(
-                "unexpected page {page:#x}, offset {start}, len {}",
-                out.len()
-            )
-        });
+        let page = self
+            .pages
+            .get(&page)
+            .ok_or_else(|| ModuleError::Io(format!("unexpected page {page:#x}").into()))?;
         out.copy_from_slice(&page[start..start + out.len()]);
         Ok(())
     }
@@ -370,4 +368,42 @@ fn application_member_support_describes_the_record_without_reading_slots() {
     let answer = step.finish_json().unwrap().unwrap();
     let node: Json = serde_json::from_str(&answer).unwrap();
     assert_eq!(node["capabilities"][0]["supported"], true);
+}
+
+/// A capture is decoded whatever was read; a live module is only read where a
+/// read is known to be harmless. Both must report the same module.
+#[test]
+fn live_cmis_modules_report_what_their_captures_report() {
+    let mut compared = Vec::new();
+    for fixture in fixtures(Family::Cmis) {
+        let stem = fixture.stem.file_name().unwrap().to_str().unwrap();
+        let Ok(captured) = xcvr::open_path(&fixture.stem, OpenOptions::default())
+            .and_then(|mut module| module.summary())
+        else {
+            continue;
+        };
+        let mut pages = BTreeMap::new();
+        let lower = fs::read(fixture.stem.with_extension("lower.bin")).unwrap();
+        for page in 0..=255u8 {
+            let path = fixture.stem.with_extension(format!("page-{page:02x}h.bin"));
+            if let Ok(upper) = fs::read(path) {
+                pages.insert(page, [lower.clone(), upper].concat());
+            }
+        }
+        let summary = match live(pages).0.summary() {
+            Ok(summary) => summary,
+            // The capture lacks a page that the module says it has.
+            Err(error) if error.kind() == ErrorKind::Transport => continue,
+            Err(error) => panic!("{stem}: {error:?}"),
+        };
+        assert_eq!(
+            json::summary(&summary).unwrap(),
+            json::summary(&captured).unwrap(),
+            "{stem}"
+        );
+        compared.push(captured.standard.decoded_revision);
+    }
+    compared.sort();
+    compared.dedup();
+    assert!(compared.len() >= 6, "{compared:?}");
 }

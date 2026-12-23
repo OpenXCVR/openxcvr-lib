@@ -341,8 +341,8 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
         (
             "page-01h-advertising.yaml",
             vec![
-                128, 129, 145, 146, 147, 150, 151, 153, 154, 155, 156, 157, 158, 159, 161, 162,
-                163, 164, 165, 166,
+                128, 129, 145, 146, 147, 150, 151, 153, 154, 155, 156, 157, 158, 161, 162, 163,
+                164, 165, 166,
             ],
             "8.4",
             "Table 8-",
@@ -367,7 +367,6 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
                     let cmis4_table = match (page, offset) {
                         ("page-01h-advertising.yaml", 128 | 129) => Some(("§8.4.1", "Table 8-26")),
                         ("page-01h-advertising.yaml", 151) => Some(("§8.4.6", "Table 8-30")),
-                        ("page-01h-advertising.yaml", 159) => Some(("§8.4.9", "Table 8-33")),
                         ("lower-memory.yaml", 39 | 40) => Some(("§8.2.8", "Table 8-11")),
                         _ => None,
                     };
@@ -450,20 +449,41 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
         }
     }
 
-    // Byte 160 (TxBias/OpticalPower monitors advertisement + Reserved 7:5) is
-    // independently source-qualified across all seven CMIS editions.
+    // Bytes 159 and 160, the module and lane monitor advertisements with their
+    // reserved bits, are independently source-qualified across all seven CMIS
+    // editions.
     let page01 =
         openxcvr_codegen::parser::pages::load_page_schema(&root.join("page-01h-advertising.yaml"))
             .unwrap();
-    let byte160_fields: Vec<_> = page01
-        .fields
-        .iter()
-        .filter(|f| f.offset == Some(160))
-        .collect();
-    let actual_names: Vec<_> = byte160_fields.iter().map(|f| f.name.as_str()).collect();
+    let monitor_fields = |offset| -> Vec<_> {
+        page01
+            .fields
+            .iter()
+            .filter(|f| f.offset == Some(offset))
+            .collect()
+    };
+    let names = |offset| -> Vec<_> {
+        monitor_fields(offset)
+            .iter()
+            .map(|f| f.name.as_str())
+            .collect()
+    };
     assert_eq!(
-        actual_names,
-        vec![
+        names(159),
+        [
+            "custom_mon_supported",
+            "aux3_mon_supported",
+            "aux2_mon_supported",
+            "aux1_mon_supported",
+            "vcc_mon_supported",
+            "temp_mon_supported",
+            "reserved_byte159_bits7_6_cmis40",
+            "reserved_byte159_bits7_6_cmis53",
+        ]
+    );
+    assert_eq!(
+        names(160),
+        [
             "tx_bias_current_scaling_factor",
             "rx_optical_power_mon_supported",
             "tx_optical_power_mon_supported",
@@ -522,67 +542,70 @@ fn page01_capability_and_firmware_effects_have_edition_provenance() {
             &[195u64, 202][..],
         ),
     ] {
-        let mut qualified = 0u8;
-        for &field in &byte160_fields {
-            assert!(
-                applicable_revs(field, Rev::CMIS_ALL).contains(&revision),
-                "{} missing at {revision:?}",
-                field.name
-            );
-            let resolved = resolve_field_for_rev(field, revision);
-            assert_eq!(
-                resolved.metadata.read_effect,
-                Some(ReadEffectMetadata::None),
-                "{} at {revision:?}",
-                field.name
-            );
-            let cite = resolved
-                .metadata
-                .read_effect_provenance
-                .expect("byte 160 provenance");
-            assert_eq!(
-                cite["source"].as_str(),
-                Some(source),
-                "{} at {revision:?}",
-                field.name
-            );
-            assert_eq!(
-                cite["section"].as_str(),
-                Some(section),
-                "{} at {revision:?}",
-                field.name
-            );
-            assert_eq!(
-                cite["table"].as_str(),
-                Some(table),
-                "{} at {revision:?}",
-                field.name
-            );
-            assert_eq!(
-                cite["row"].as_str(),
-                Some("160 bits 7:0, including Reserved 7:5"),
-                "{} at {revision:?}",
-                field.name
-            );
-            let pages: Vec<_> = cite["pdf_page"]
-                .as_sequence()
-                .expect("pdf_page sequence")
-                .iter()
-                .map(|p| p.as_u64().expect("u64 pdf_page"))
-                .collect();
-            assert_eq!(pages, pdf_pages, "{} at {revision:?}", field.name);
-            assert!(
-                cite["basis"].as_str().is_some_and(|b| !b.is_empty()),
-                "{} at {revision:?}",
-                field.name
-            );
-            let bit = field.bit_offset.expect("bit_offset");
-            let width = field.bit_width.expect("bit_width");
-            let mask = (((1u16 << width) - 1) << bit) as u8;
-            assert_eq!(qualified & mask, 0, "overlap at {revision:?}");
-            qualified |= mask;
+        for (offset, row) in [
+            (159, "159 bits 7:0, including Reserved 7:6"),
+            (160, "160 bits 7:0, including Reserved 7:5"),
+        ] {
+            let mut qualified = 0u8;
+            for field in monitor_fields(offset) {
+                if !applicable_revs(field, Rev::CMIS_ALL).contains(&revision) {
+                    continue;
+                }
+                let resolved = resolve_field_for_rev(field, revision);
+                assert_eq!(
+                    resolved.metadata.read_effect,
+                    Some(ReadEffectMetadata::None),
+                    "{} at {revision:?}",
+                    field.name
+                );
+                let cite = resolved
+                    .metadata
+                    .read_effect_provenance
+                    .expect("provenance");
+                assert_eq!(
+                    cite["source"].as_str(),
+                    Some(source),
+                    "{} at {revision:?}",
+                    field.name
+                );
+                assert_eq!(
+                    cite["section"].as_str(),
+                    Some(section),
+                    "{} at {revision:?}",
+                    field.name
+                );
+                assert_eq!(
+                    cite["table"].as_str(),
+                    Some(table),
+                    "{} at {revision:?}",
+                    field.name
+                );
+                assert_eq!(
+                    cite["row"].as_str(),
+                    Some(row),
+                    "{} at {revision:?}",
+                    field.name
+                );
+                let pages: Vec<_> = cite["pdf_page"]
+                    .as_sequence()
+                    .expect("pdf_page sequence")
+                    .iter()
+                    .map(|p| p.as_u64().expect("u64 pdf_page"))
+                    .collect();
+                assert_eq!(pages, pdf_pages, "{} at {revision:?}", field.name);
+                assert!(
+                    cite["basis"].as_str().is_some_and(|b| !b.is_empty()),
+                    "{} at {revision:?}",
+                    field.name
+                );
+                let bit = field.bit_offset.expect("bit_offset");
+                let width = field.bit_width.expect("bit_width");
+                let mask = (((1u16 << width) - 1) << bit) as u8;
+                assert_eq!(qualified & mask, 0, "overlap at {revision:?}");
+                qualified |= mask;
+            }
+            assert_eq!(qualified, 0xff, "{offset} at {revision:?}");
         }
-        assert_eq!(qualified, 0xff, "{revision:?}");
     }
 
     for output in [emit_page(&page01), emit_page_per_rev(&page01, Rev::V5_3)] {

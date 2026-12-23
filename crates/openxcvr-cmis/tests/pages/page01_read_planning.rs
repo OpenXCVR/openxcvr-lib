@@ -30,8 +30,12 @@ fn byte142_is_completely_qualified_without_expanding_legacy_planner_scope() {
             // Tables 8-26/27/28/29: inactive firmware, fibre lengths,
             // banks and wavelength. Byte 137 is reserved; Table 8-30
             // qualifies the characteristics byte 151; Table 8-33 gives
-            // the module and lane monitor advertisement bytes 159–160.
-            matches!(offset, 128..=129 | 132..=136 | 138..=139 | 142 | 151 | 159..=160),
+            // the module and lane monitor advertisement bytes 159–160;
+            // Table 8-39 gives application descriptors 9 to 15.
+            matches!(
+                offset,
+                128..=129 | 132..=136 | 138..=139 | 142 | 151 | 159..=160 | 223..=250
+            ),
             "4.0 byte {offset}"
         );
     }

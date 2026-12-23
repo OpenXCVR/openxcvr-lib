@@ -237,6 +237,7 @@ fn full_lower_requires_layout_and_the_advertised_continuation() {
 #[derive(Clone)]
 struct Recording {
     lower: Vec<u8>,
+    page01: Option<&'static [u8]>,
     reads: Rc<RefCell<Vec<(u8, u8, usize)>>>,
 }
 
@@ -251,12 +252,12 @@ impl Transport for Recording {
     ) -> Result<(), ModuleError> {
         assert_eq!((addr, bank), (0x50, 0));
         self.reads.borrow_mut().push((page, offset, out.len()));
-        let start = usize::from(offset);
-        if page != 0 {
-            panic!("unexpected Page {page:02x}h acquisition");
-        }
-        let part = self
-            .lower
+        let (part, start) = match (page, self.page01) {
+            (0, _) => (self.lower.as_slice(), usize::from(offset)),
+            (1, Some(upper)) => (upper, usize::from(offset) - 128),
+            _ => panic!("unexpected Page {page:02x}h acquisition"),
+        };
+        let part = part
             .get(start..start + out.len())
             .ok_or_else(|| ModuleError::Io("test does not supply this read".into()))?;
         out.copy_from_slice(part);
@@ -271,8 +272,13 @@ impl Transport for Recording {
 }
 
 fn transport(lower: &[u8]) -> (Xcvr, Recording) {
+    transport_with_page01(lower, None)
+}
+
+fn transport_with_page01(lower: &[u8], page01: Option<&'static [u8]>) -> (Xcvr, Recording) {
     let source = Recording {
         lower: lower.to_vec(),
+        page01,
         reads: Rc::default(),
     };
     let handle = open_transport(source.clone(), OpenOptions::default()).unwrap();
@@ -390,29 +396,18 @@ fn missing_read_effect_proof_prevents_live_transfer() {
     assert_eq!(err.kind(), ErrorKind::Unsupported);
     assert!(err.message().contains("qualification: page 0x00, byte 86"));
     assert_eq!(io.reads.take(), [(0, 1, 1)]);
+}
 
-    // Classic Page 01h is unqualified, even where the supplied capture
-    // can finish that same list. Byte 2 is qualified on both 4.0 and 5.0,
-    // but the planner must stop before attempting Page 01h.
-    let mut v4 = LOWER_50.to_vec();
-    v4[1] = 0x40;
-    v4[2] = 0x00;
-    let (mut handle, io) = transport(&v4);
-    let err = handle.get(APPS).unwrap_err();
-    assert_eq!(err.kind(), ErrorKind::Unsupported);
-    assert!(
-        err.message().contains("qualification: page 0x01, byte 223"),
-        "{err}"
-    );
-    assert_eq!(io.reads.take().last().copied(), Some((0, 2, 1)));
-    let (mut handle, io) = transport(LOWER_50);
-    let err = handle.get(APPS).unwrap_err();
-    assert_eq!(err.kind(), ErrorKind::Unsupported);
-    assert!(
-        err.message().contains("qualification: page 0x01, byte 223"),
-        "{err}"
-    );
-    assert_eq!(io.reads.take().last().copied(), Some((0, 2, 1)));
+#[test]
+fn live_applications_continue_on_page_01h() {
+    for revision in [0x40, 0x50] {
+        let mut lower = LOWER_50.to_vec();
+        lower[1] = revision;
+        let (mut handle, io) = transport_with_page01(&lower, Some(PAGE_50));
+        let list = handle.get(APPS).unwrap();
+        assert_eq!(list, open(&lower, Some(PAGE_50)).get(APPS).unwrap());
+        assert!(io.reads.take().contains(&(1, 223, 1)), "{revision:#x}");
+    }
 }
 
 mod normalized {

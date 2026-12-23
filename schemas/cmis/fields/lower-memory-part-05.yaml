@@ -11,6 +11,15 @@ fields:
         # CMIS 5.4 §7.10.2, Table 7-8 assigns a pseudo-NA code.
         omit_raw: [0]
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.2.4"
+          table: "Table 22"
+          row: "16-17 Module Monitor 2"
+          pdf_page: 52
+          basis: "The live monitor word is plain RO, not a clear-on-read alarm flag; no read-triggered action."
       - rev: "4.0"
         read_effect: none
         read_effect_provenance:
@@ -21,8 +30,32 @@ fields:
           pdf_page: 86
           basis: "The live monitor word is plain RO optional, not a clear-on-read alarm flag."
       - rev: "5.0"
-        read_effect: null
-        read_effect_provenance: null
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.2.5"
+          table: "Table 8-9"
+          row: "16-17 VccMonVoltage"
+          pdf_page: 112
+          basis: "The live monitor word is plain RO, not a clear-on-read alarm flag; no read-triggered action."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.2.5"
+          table: "Table 8-9"
+          row: "16-17 VccMonVoltage"
+          pdf_page: 128
+          basis: "The live monitor word is plain RO, not a clear-on-read alarm flag; no read-triggered action."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.2.5"
+          table: "Table 8-10"
+          row: "16-17 VccMonVoltage"
+          pdf_page: 131
+          basis: "The live monitor word is plain RO, not a clear-on-read alarm flag; no read-triggered action."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:

@@ -893,7 +893,7 @@
     "reserved_byte159_bits7_6_cmis53": {
       "contentEncoding": "base64",
       "type": "string",
-      "x-openxcvr-since": "5.3"
+      "x-openxcvr-since": "5.0"
     },
     "reserved_byte160_bits7_5_cmis53": {
       "contentEncoding": "base64",

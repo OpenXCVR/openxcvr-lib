@@ -842,7 +842,14 @@ impl CmisPage01hAdvertising {
             28 => ByteClassification::from_masks(0x00, 0x07, 0xf8, 0x00, &[], ChangeSource::Static),
             29 => ByteClassification::from_masks(0x00, 0x0f, 0xf0, 0x00, &[], ChangeSource::Static),
             30 => ByteClassification::from_masks(0x00, 0x06, 0xf9, 0x00, &[], ChangeSource::Static),
-            31 => ByteClassification::from_masks(0x00, 0x3f, 0xc0, 0x00, &[], ChangeSource::Static),
+            31 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
             32 => ByteClassification::from_masks(
                 0xff,
                 0x00,
@@ -868,9 +875,14 @@ impl CmisPage01hAdvertising {
             63..=94 => {
                 ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static)
             }
-            95..=122 => {
-                ByteClassification::from_masks(0x00, 0xff, 0x00, 0x00, &[], ChangeSource::Static)
-            }
+            95..=122 => ByteClassification::from_masks(
+                0xff,
+                0x00,
+                0x00,
+                0x00,
+                &[ReadEffect::None],
+                ChangeSource::Static,
+            ),
             123..=126 => {
                 ByteClassification::from_masks(0x00, 0x00, 0xff, 0x00, &[], ChangeSource::Static)
             }
@@ -1333,8 +1345,9 @@ impl CmisPage01hAdvertising {
     }
 }
 
-// 5 field(s) skipped (variants/composite/variable-length):
+// 6 field(s) skipped (variants/composite/variable-length):
 //   reserved_pages_supported_bit7_cmis50
+//   reserved_byte159_bits7_6_cmis53
 //   reserved_byte160_bits7_5_cmis53
 //   media_lane_assignment_options_app
 //   media_interface_id_app

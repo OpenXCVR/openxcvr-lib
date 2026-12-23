@@ -421,6 +421,51 @@ fields:
     enum_ref: Sff8024HostElectricalInterface
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.4; §1.7.4.12"
+          table: "Table 48"
+          row: "Additional Application Descriptor registers: HostInterfaceID (AppSel 9..15)"
+          pdf_page: [64, 74]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-39"
+          row: "Additional Application Descriptor registers: HostInterfaceID (AppSel 9..15)"
+          pdf_page: [100, 112]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-52"
+          row: "Additional Application Descriptor registers: HostInterfaceID (AppSel 9..15)"
+          pdf_page: [128, 139]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-52"
+          row: "Additional Application Descriptor registers: HostInterfaceID (AppSel 9..15)"
+          pdf_page: [144, 155]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-53"
+          row: "Additional Application Descriptor registers: HostInterfaceID (AppSel 9..15)"
+          pdf_page: [147, 158]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -475,6 +520,51 @@ fields:
           enum_ref: Sff8024BaseTCodes
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.4; §1.7.4.12"
+          table: "Table 48"
+          row: "Additional Application Descriptor registers: MediaInterfaceID (AppSel 9..15)"
+          pdf_page: [64, 74]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-39"
+          row: "Additional Application Descriptor registers: MediaInterfaceID (AppSel 9..15)"
+          pdf_page: [100, 112]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-52"
+          row: "Additional Application Descriptor registers: MediaInterfaceID (AppSel 9..15)"
+          pdf_page: [128, 139]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-52"
+          row: "Additional Application Descriptor registers: MediaInterfaceID (AppSel 9..15)"
+          pdf_page: [144, 155]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-53"
+          row: "Additional Application Descriptor registers: MediaInterfaceID (AppSel 9..15)"
+          pdf_page: [147, 158]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -517,6 +607,51 @@ fields:
     type: u4
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.4; §1.7.4.12"
+          table: "Table 48"
+          row: "Additional Application Descriptor registers: HostLaneCount (AppSel 9..15)"
+          pdf_page: [64, 74]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-39"
+          row: "Additional Application Descriptor registers: HostLaneCount (AppSel 9..15)"
+          pdf_page: [100, 112]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-52"
+          row: "Additional Application Descriptor registers: HostLaneCount (AppSel 9..15)"
+          pdf_page: [128, 139]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-52"
+          row: "Additional Application Descriptor registers: HostLaneCount (AppSel 9..15)"
+          pdf_page: [144, 155]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-53"
+          row: "Additional Application Descriptor registers: HostLaneCount (AppSel 9..15)"
+          pdf_page: [147, 158]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -558,6 +693,51 @@ fields:
     type: u4
     access: ro
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.4; §1.7.4.12"
+          table: "Table 48"
+          row: "Additional Application Descriptor registers: MediaLaneCount (AppSel 9..15)"
+          pdf_page: [64, 74]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-39"
+          row: "Additional Application Descriptor registers: MediaLaneCount (AppSel 9..15)"
+          pdf_page: [100, 112]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-52"
+          row: "Additional Application Descriptor registers: MediaLaneCount (AppSel 9..15)"
+          pdf_page: [128, 139]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-52"
+          row: "Additional Application Descriptor registers: MediaLaneCount (AppSel 9..15)"
+          pdf_page: [144, 155]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-53"
+          row: "Additional Application Descriptor registers: MediaLaneCount (AppSel 9..15)"
+          pdf_page: [147, 158]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance:
@@ -592,6 +772,51 @@ fields:
 
   - name: host_lane_assignment_options_app
     changed_in:
+      - rev: "3.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS3p0_Third_Party_Spec"
+          section: "§1.7.4; §1.7.4.12"
+          table: "Table 48"
+          row: "Additional Application Descriptor registers: HostLaneAssignmentOptions (AppSel 9..15)"
+          pdf_page: [64, 74]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "4.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS4p0_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-39"
+          row: "Additional Application Descriptor registers: HostLaneAssignmentOptions (AppSel 9..15)"
+          pdf_page: [100, 112]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.0"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p0_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-52"
+          row: "Additional Application Descriptor registers: HostLaneAssignmentOptions (AppSel 9..15)"
+          pdf_page: [128, 139]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.1"
+        read_effect: none
+        read_effect_provenance:
+          source: "CMIS5p1_Third_Party_Spec"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-52"
+          row: "Additional Application Descriptor registers: HostLaneAssignmentOptions (AppSel 9..15)"
+          pdf_page: [144, 155]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
+      - rev: "5.2"
+        read_effect: none
+        read_effect_provenance:
+          source: "OIF-CMIS-05.2"
+          section: "§8.4; §8.4.14"
+          table: "Table 8-53"
+          row: "Additional Application Descriptor registers: HostLaneAssignmentOptions (AppSel 9..15)"
+          pdf_page: [147, 158]
+          basis: "All fields on Page 01h are read-only and static; plain RO application advertising with no read-triggered effect."
       - rev: "5.3"
         read_effect: none
         read_effect_provenance: { source: "OIF-CMIS-05.3", section: "§8.4.15", table: "Table 8-59", basis: "Read-only additional application descriptors; no trigger or latched bits." }
