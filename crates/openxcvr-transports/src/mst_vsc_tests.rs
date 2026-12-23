@@ -9,12 +9,16 @@ use std::rc::Rc;
 use super::*;
 use crate::classify;
 
+// These run on the real clock. The limits and `LATE` stay hundreds of milliseconds
+// apart, so a busy test machine cannot reorder them.
 const FAST: Timing = Timing {
-    semaphore: Duration::from_millis(30),
-    completion: Duration::from_millis(20),
-    drain: Duration::from_millis(60),
+    semaphore: Duration::from_millis(300),
+    completion: Duration::from_millis(50),
+    drain: Duration::from_millis(1_000),
     poll: Duration::from_micros(200),
 };
+/// After `completion`, well before `drain` ends.
+const LATE: Duration = Duration::from_millis(400);
 
 /// How the mailbox behaves once a request is submitted.
 #[derive(Clone, Copy, PartialEq)]
@@ -57,6 +61,8 @@ struct Fake {
     control: u32,
     mailbox: [u8; 256],
     done_at: Option<Instant>,
+    /// Looks at the mailbox after which a request already executing finishes.
+    idle_after: Option<usize>,
     /// `MCIA` requests seen: (method, device, page, bank, offset, size).
     mcia: Vec<(u8, u8, u8, u8, u8, u8)>,
     released_while_busy: bool,
@@ -109,6 +115,7 @@ impl Shared {
             control: 0,
             mailbox: [0; 256],
             done_at: None,
+            idle_after: None,
             mcia: Vec::new(),
             released_while_busy: false,
             fail_once: None,
@@ -189,6 +196,14 @@ impl Fake {
                 if self.done_at.is_some_and(|at| Instant::now() >= at) {
                     self.done_at = None;
                     self.control &= !BUSY;
+                }
+                match &mut self.idle_after {
+                    Some(0) => {
+                        self.idle_after = None;
+                        self.control &= !BUSY;
+                    }
+                    Some(left) => *left -= 1,
+                    None => {}
                 }
                 Ok(self.control)
             }
@@ -632,8 +647,7 @@ fn a_mailbox_without_our_reply_is_a_protocol_error() {
 fn a_late_completion_releases_the_mailbox_but_leaves_the_write_uncertain() {
     let fake = Shared::new();
     let mut module = fake.module();
-    fake.clone()
-        .set(|f| f.engine = Engine::Slow(Duration::from_millis(40)));
+    fake.clone().set(|f| f.engine = Engine::Slow(LATE));
     assert_eq!(
         failure(module.write(0x50, 0, 0, 26, &[0])),
         (ErrorKind::Timeout, true)
@@ -667,7 +681,7 @@ fn a_mailbox_already_executing_is_left_alone_until_idle() {
     let mut module = fake.module();
     fake.clone().set(|f| {
         f.control |= BUSY;
-        f.done_at = Some(Instant::now() + Duration::from_millis(10));
+        f.idle_after = Some(5);
     });
     // Nothing was submitted, so a refused write is certain not to have happened.
     assert_eq!(

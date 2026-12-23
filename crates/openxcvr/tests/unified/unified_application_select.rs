@@ -341,9 +341,18 @@ impl Transport for Direct<'_> {
     }
 }
 
+/// These transitions run on the real clock, so a slow machine must not exceed the
+/// advertised budget: 5 s for each of Init and TxOn.
+fn unhurried() -> Module {
+    let mut module = Module::new();
+    module.advertising[144] = 0xd7;
+    module.advertising[168] = 0xe7;
+    module
+}
+
 #[test]
 fn the_library_carries_out_a_selection_when_asked() {
-    let mut module = Module::new();
+    let mut module = unhurried();
     let mut plan = plan();
     apply_application_select(&mut Direct(&mut module), &mut plan).unwrap();
     let StepAction::Finished { outcome } = plan.next_action() else {
@@ -353,7 +362,7 @@ fn the_library_carries_out_a_selection_when_asked() {
     assert_eq!(module.writes.len(), 3);
     assert!(module.states.is_empty());
 
-    let mut rejecting = Module::new();
+    let mut rejecting = unhurried();
     rejecting.config_status = 0x22;
     let error =
         apply_application_select(&mut Direct(&mut rejecting), &mut self::plan()).unwrap_err();
@@ -361,7 +370,7 @@ fn the_library_carries_out_a_selection_when_asked() {
     assert!(error.message().contains("Lane 2"), "{error}");
     assert!(error.transport_detail().unwrap().write_may_have_applied);
 
-    let mut failing = Module::new();
+    let mut failing = unhurried();
     failing.advertise_nad();
     failing.unreadable_nad = Some(0x19);
     let error = apply_application_select(&mut Direct(&mut failing), &mut self::plan()).unwrap_err();
