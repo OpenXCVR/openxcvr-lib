@@ -253,13 +253,6 @@ impl Xcvr {
                 "Use the pure control planner with supplied bytes.",
             )
         })?;
-        #[cfg(target_os = "linux")]
-        if matches!(source, handle::Source::Device(_)) {
-            return Err(request.error(
-                ErrorKind::Unsupported,
-                "Control acquisition requires caller-owned transport or supplied bytes.",
-            ));
-        }
         let view = handle::acquire(source, Some(standard.family), |view| {
             control_read_plan_with_layout(standard, request, view, flat)
         })?;
@@ -1062,6 +1055,29 @@ impl Builder<'_> {
 mod tests {
     use super::*;
     use openxcvr_core::Rev;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_library_owned_device_plans_the_same_change_as_a_caller_transport() {
+        use super::super::handle::{open_owned, Source};
+        use openxcvr_core::transport::{BufTransport, Transport};
+
+        // CMIS 5.3, ModuleReady; every advertisement is absent.
+        let mut bytes = [0; 256];
+        bytes[..4].copy_from_slice(&[0x18, 0x53, 0, 0x06]);
+        let plan = |source: fn(Box<dyn Transport>) -> Source| {
+            let module = Box::new(BufTransport::from_slice(&bytes));
+            let mut handle = open_owned(source(module), Default::default()).unwrap();
+            let plan = handle.plan_low_power(true).unwrap();
+            (
+                format!("{:?}", plan.writes()),
+                format!("{:?}", plan.confirmations()),
+            )
+        };
+        let expected = plan(Source::Transport);
+        assert!(expected.0.contains("offset: 26"), "{expected:?}");
+        assert_eq!(plan(Source::Device), expected);
+    }
 
     #[test]
     fn sff8472_confirmation_checks_use_seven_bit_ranges() {
