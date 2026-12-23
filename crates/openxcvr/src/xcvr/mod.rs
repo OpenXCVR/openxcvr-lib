@@ -5,6 +5,7 @@ pub mod compose;
 pub mod controls;
 mod diagnostics;
 pub mod error;
+mod execute;
 mod firmware;
 mod firmware_update;
 mod handle;
@@ -37,6 +38,7 @@ pub use diagnostics::{
     plan_diagnostics, DiagnosticMeasurement, DiagnosticsOutcome, DiagnosticsStepper,
 };
 pub use error::{ErrorKind, TransportErrorDetail, XcvrError};
+pub use execute::{apply_application_select, apply_control, run_cdb, CdbReply, ControlOutcome};
 pub use firmware_update::{
     plan_firmware_update, FirmwareFailure, FirmwareUpdateOutcome, FirmwareUpdateStepper,
 };
@@ -50,7 +52,11 @@ pub use open::{
     I2cSource, Page,
 };
 #[cfg(target_os = "linux")]
-pub use open::{open_eeprom_transport, open_sx_core_transport};
+pub use open::{
+    open_eeprom_transport, open_mst, open_mst_transport, open_sx_core_transport, read_mst_switch,
+};
+#[cfg(target_os = "linux")]
+pub use openxcvr_transports::mst_vsc::{MstCage, MstSwitch, MstTarget};
 pub use revision::OpenOptions;
 pub use stepper::{StepAction, StepFailure, StepOutcome};
 pub use summary::Summary;

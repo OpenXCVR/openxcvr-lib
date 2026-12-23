@@ -503,37 +503,127 @@ enum ExchangePhase {
 pub struct CdbPlan<C, R> {
     request: R,
     codec: PhantomData<fn() -> C>,
-    cmd: [u8; 2],
-    staged: Vec<u8>,
-    phase: ExchangePhase,
-    remaining: u32,
+    exchange: Exchange,
 }
 
 impl<C: CdbCommand, R: Borrow<C::Request>> CdbPlan<C, R> {
     pub(crate) fn prepare(request: R, max_polls: u32) -> Result<Self, CdbError> {
         C::validate_request(request.borrow())?;
         let lpl = C::encode_lpl(request.borrow());
-        if lpl.len() > MAX_REQUEST_LPL_LEN {
-            return Err(CdbError::LplTooLong);
-        }
-        let cmd = C::CMD_ID.to_be_bytes();
-        let mut staged = Vec::with_capacity(6 + lpl.len());
-        staged.extend_from_slice(&request_parameters(C::CMD_ID, &lpl, 0));
-        staged.extend_from_slice(&[0, 0]);
-        staged.extend_from_slice(&lpl);
         Ok(Self {
+            exchange: Exchange::new(C::CMD_ID, &lpl, max_polls)?,
             request,
             codec: PhantomData,
-            cmd,
-            staged,
-            phase: ExchangePhase::Idle,
-            remaining: max_polls,
         })
     }
 
     /// The exact next mailbox transfer. The parameters must be staged before
     /// the CMDID trigger; the plan never offers both writes at once.
     pub fn action(&self) -> TransferStep<'_> {
+        self.exchange.action()
+    }
+
+    /// Consume the result of the offered transfer. The response is decoded
+    /// only after successful status and reply framing/checksum validation.
+    pub fn step(
+        self,
+        result: Result<TransferResult<'_>, ModuleError>,
+    ) -> Result<Walk<Self, C::Response>, CdbError> {
+        match self.exchange_step(result)? {
+            Walk::Next(plan) => Ok(Walk::Next(plan)),
+            Walk::Complete(ReplyPayload::Lpl(lpl)) => {
+                C::decode_reply(CmisCdbStatus::Success.repr(), &lpl).map(Walk::Complete)
+            }
+            Walk::Complete(ReplyPayload::Epl(epl)) => {
+                C::decode_epl_reply(CmisCdbStatus::Success.repr(), &epl).map(Walk::Complete)
+            }
+        }
+    }
+
+    fn exchange_step(
+        self,
+        result: Result<TransferResult<'_>, ModuleError>,
+    ) -> Result<Walk<Self, ReplyPayload>, CdbError> {
+        let request = self.request;
+        let walk = self.exchange.step(result, C::MIN_REPLY_LPL_LEN, |pages| {
+            C::epl_reply_payload_len(request.borrow(), pages)
+        })?;
+        Ok(match walk {
+            Walk::Next(exchange) => Walk::Next(Self {
+                request,
+                codec: PhantomData,
+                exchange,
+            }),
+            Walk::Complete(reply) => Walk::Complete(reply),
+        })
+    }
+}
+
+/// One CDB mailbox exchange for an opcode given at run time, completing with the
+/// verified reply bytes. The framing, status and checksum rules are those of
+/// [`CdbPlan`], and so are the owner's duties. A reply in extended payload pages
+/// is returned with its page padding.
+pub struct CdbRawPlan(Exchange);
+
+impl CdbRawPlan {
+    /// Plan the exchange. An opcode the CMIS catalog knows is refused when
+    /// `detected` does not define it; an opcode it does not know, such as a
+    /// vendor command, is planned as given.
+    pub fn new(opcode: u16, lpl: &[u8], detected: Rev, max_polls: u32) -> Result<Self, CdbError> {
+        validate_catalog_cmis_rev(detected)?;
+        if let Some(op) = CdbOp::from_opcode(opcode) {
+            op.check_rev(detected)?;
+        }
+        Exchange::new(opcode, lpl, max_polls).map(Self)
+    }
+
+    /// The exact next mailbox transfer, as [`CdbPlan::action`].
+    pub fn action(&self) -> TransferStep<'_> {
+        self.0.action()
+    }
+
+    /// Consume the result of the offered transfer.
+    pub fn step(
+        self,
+        result: Result<TransferResult<'_>, ModuleError>,
+    ) -> Result<Walk<Self, Vec<u8>>, CdbError> {
+        Ok(
+            match self.0.step(result, 0, |pages| pages * EPL_PAGE_LEN)? {
+                Walk::Next(exchange) => Walk::Next(Self(exchange)),
+                Walk::Complete(ReplyPayload::Lpl(bytes) | ReplyPayload::Epl(bytes)) => {
+                    Walk::Complete(bytes)
+                }
+            },
+        )
+    }
+}
+
+/// The framing both plans share.
+struct Exchange {
+    cmd: [u8; 2],
+    staged: Vec<u8>,
+    phase: ExchangePhase,
+    remaining: u32,
+}
+
+impl Exchange {
+    fn new(opcode: u16, lpl: &[u8], max_polls: u32) -> Result<Self, CdbError> {
+        if lpl.len() > MAX_REQUEST_LPL_LEN {
+            return Err(CdbError::LplTooLong);
+        }
+        let mut staged = Vec::with_capacity(6 + lpl.len());
+        staged.extend_from_slice(&request_parameters(opcode, lpl, 0));
+        staged.extend_from_slice(&[0, 0]);
+        staged.extend_from_slice(lpl);
+        Ok(Self {
+            cmd: opcode.to_be_bytes(),
+            staged,
+            phase: ExchangePhase::Idle,
+            remaining: max_polls,
+        })
+    }
+
+    fn action(&self) -> TransferStep<'_> {
         let status = || range(LOWER_PAGE, 0, CDB_STATUS_OFFSET, 1);
         match &self.phase {
             ExchangePhase::Idle => TransferStep::Read(status()),
@@ -562,26 +652,11 @@ impl<C: CdbCommand, R: Borrow<C::Request>> CdbPlan<C, R> {
         }
     }
 
-    /// Consume the result of the offered transfer. The response is decoded
-    /// only after successful status and reply framing/checksum validation.
-    pub fn step(
-        self,
-        result: Result<TransferResult<'_>, ModuleError>,
-    ) -> Result<Walk<Self, C::Response>, CdbError> {
-        match self.exchange_step(result)? {
-            Walk::Next(plan) => Ok(Walk::Next(plan)),
-            Walk::Complete(ReplyPayload::Lpl(lpl)) => {
-                C::decode_reply(CmisCdbStatus::Success.repr(), &lpl).map(Walk::Complete)
-            }
-            Walk::Complete(ReplyPayload::Epl(epl)) => {
-                C::decode_epl_reply(CmisCdbStatus::Success.repr(), &epl).map(Walk::Complete)
-            }
-        }
-    }
-
-    fn exchange_step(
+    fn step(
         mut self,
         result: Result<TransferResult<'_>, ModuleError>,
+        min_reply: usize,
+        epl_payload_len: impl Fn(usize) -> usize,
     ) -> Result<Walk<Self, ReplyPayload>, CdbError> {
         let received = self.action().accept(result)?;
         self.phase = match self.phase {
@@ -608,7 +683,7 @@ impl<C: CdbCommand, R: Borrow<C::Request>> CdbPlan<C, R> {
                 let checksum = received[1];
                 if len >= EPL_REPLY_MIN {
                     let actual = usize::from(len - EPL_REPLY_MIN + 1);
-                    let used = C::epl_reply_payload_len(self.request.borrow(), actual);
+                    let used = epl_payload_len(actual);
                     let expected = used.div_ceil(EPL_PAGE_LEN);
                     if expected != actual {
                         return Err(CdbError::InvalidEplPageCount { expected, actual });
@@ -619,7 +694,7 @@ impl<C: CdbCommand, R: Borrow<C::Request>> CdbPlan<C, R> {
                         bytes: Vec::with_capacity(actual * EPL_PAGE_LEN),
                     }
                 } else {
-                    validate_reply_length::<C>(usize::from(len))?;
+                    check_reply_length(usize::from(len), min_reply)?;
                     if len == 0 {
                         validate_reply_checksum(&[], checksum)?;
                         return Ok(Walk::Complete(ReplyPayload::Lpl(Vec::new())));
@@ -727,12 +802,15 @@ impl Cdb {
 
 /// Pure common reply framing checks; callers still own status/correlation.
 pub(crate) fn validate_reply_length<C: CdbCommand>(len: usize) -> Result<(), CdbError> {
+    check_reply_length(len, C::MIN_REPLY_LPL_LEN)
+}
+fn check_reply_length(len: usize, expected: usize) -> Result<(), CdbError> {
     if len > MAX_PAGE_LPL_LEN {
         return Err(CdbError::LplTooLong);
     }
-    if len < C::MIN_REPLY_LPL_LEN {
+    if len < expected {
         return Err(CdbError::TruncatedReply {
-            expected: C::MIN_REPLY_LPL_LEN,
+            expected,
             actual: len,
         });
     }

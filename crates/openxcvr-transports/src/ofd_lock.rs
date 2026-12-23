@@ -350,19 +350,7 @@ impl std::os::windows::io::AsRawHandle for OfdLock {
 pub fn try_lock_fd(fd: BorrowedFd<'_>) -> Result<()> {
     #[cfg(target_os = "linux")]
     {
-        let mut lock = libc::flock {
-            l_type: libc::F_WRLCK as _,
-            l_whence: libc::SEEK_SET as _,
-            l_start: 0,
-            l_len: 0,
-            l_pid: 0,
-        };
-        // SAFETY: fd is borrowed and live for the duration of this call; lock is initialized.
-        if unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_OFD_SETLK, &mut lock) } == 0 {
-            return Ok(());
-        }
-        let err = io::Error::last_os_error();
-        Err(map_unix_lock_error("OFD lock", err))
+        try_lock_fd_range(fd, 0, 0)
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -373,6 +361,31 @@ pub fn try_lock_fd(fd: BorrowedFd<'_>) -> Result<()> {
         let err = io::Error::last_os_error();
         Err(map_unix_lock_error("flock advisory lock", err))
     }
+}
+
+/// Like [`try_lock_fd`], over the single byte at `offset`, so that several independent
+/// resources behind one descriptor can be locked separately. A whole-file lock conflicts
+/// with every byte. The lock ends when the open file description closes.
+#[cfg(target_os = "linux")]
+pub(crate) fn try_lock_fd_byte(fd: BorrowedFd<'_>, offset: u32) -> Result<()> {
+    try_lock_fd_range(fd, offset.into(), 1)
+}
+
+#[cfg(target_os = "linux")]
+fn try_lock_fd_range(fd: BorrowedFd<'_>, start: i64, len: i64) -> Result<()> {
+    let mut lock = libc::flock {
+        l_type: libc::F_WRLCK as _,
+        l_whence: libc::SEEK_SET as _,
+        l_start: start as _,
+        l_len: len as _,
+        l_pid: 0,
+    };
+    // SAFETY: fd is borrowed and live for the duration of this call; lock is initialized.
+    if unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_OFD_SETLK, &mut lock) } == 0 {
+        return Ok(());
+    }
+    let err = io::Error::last_os_error();
+    Err(map_unix_lock_error("OFD lock", err))
 }
 
 /// Probes whether another open file description currently holds a conflicting

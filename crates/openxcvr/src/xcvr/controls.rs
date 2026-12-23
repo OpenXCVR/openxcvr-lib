@@ -104,8 +104,12 @@ impl ControlPlan {
     /// extra, short, or mismatching observations do not confirm the plan.
     /// Neither does a match the acquisition already satisfied.
     pub fn check(&self, readback: &[Vec<u8>]) -> bool {
-        self.distinguishable
-            && self.confirmations.len() == readback.len()
+        self.distinguishable && self.holds(readback)
+    }
+
+    /// Like [`Self::check`], without asking whether the writes caused the match.
+    pub(super) fn holds(&self, readback: &[Vec<u8>]) -> bool {
+        self.confirmations.len() == readback.len()
             && self.confirmations.iter().zip(readback).all(|(c, bytes)| {
                 let [byte] = bytes.as_slice() else {
                     return false;

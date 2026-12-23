@@ -5,6 +5,8 @@ use openxcvr_core::error::IoError;
 #[cfg(target_os = "linux")]
 use openxcvr_core::error::ModuleError;
 use openxcvr_core::{transport::Transport, Family};
+#[cfg(target_os = "linux")]
+use openxcvr_transports::mst_vsc::{MstModule, MstSwitch, MstTarget};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
@@ -628,6 +630,50 @@ fn sx_core_error(module: u16, error: &ModuleError) -> XcvrError {
     os_error(Path::new(&format!("{root}/module{module}")), error)
 }
 
+/// Open one module behind an NVIDIA Spectrum switch ASIC, through the ASIC's own register
+/// mailbox on its `/dev/mst/*_pciconf*` device. No `sx_core` driver is involved and banked
+/// pages are reachable. `device` may be omitted when the switch has exactly one ASIC;
+/// [`read_mst_switch`] lists its cages.
+/// The handle never writes and takes no lock. The switch firmware keeps managing the
+/// module, so state can change between queries. Revision options match [`open_transport`].
+#[cfg(target_os = "linux")]
+pub fn open_mst(
+    device: Option<&Path>,
+    target: MstTarget,
+    options: OpenOptions,
+) -> Result<Xcvr, XcvrError> {
+    let source = MstModule::open_read_only(device, target).map_err(|e| mst_error(target, e))?;
+    super::handle::open_owned(Source::Device(Box::new(source)), options)
+}
+
+/// Open a separately owned transport to the same modules as [`open_mst`], for explicit
+/// caller reads and writes. Only one process may hold a module open for writing; see
+/// [`openxcvr_transports::mst_vsc`] for what that does and does not exclude. No module
+/// revision is detected and module memory is not read.
+#[cfg(target_os = "linux")]
+pub fn open_mst_transport(
+    device: Option<&Path>,
+    target: MstTarget,
+) -> Result<impl Transport, XcvrError> {
+    MstModule::open(device, target).map_err(|e| mst_error(target, e))
+}
+
+/// Read what a Spectrum switch ASIC reports about itself and its cages. No module memory
+/// is accessed. `device` may be omitted when the switch has exactly one ASIC.
+#[cfg(target_os = "linux")]
+pub fn read_mst_switch(device: Option<&Path>) -> Result<MstSwitch, XcvrError> {
+    MstSwitch::read(device).map_err(|e| live_error("mst", e))
+}
+
+#[cfg(target_os = "linux")]
+fn mst_error(target: MstTarget, error: openxcvr_transports::Error) -> XcvrError {
+    let subject = match target {
+        MstTarget::Cage(cage) => format!("cage {cage}"),
+        MstTarget::Module { slot, module } => format!("module {slot}/{module}"),
+    };
+    live_error(&subject, error)
+}
+
 /// Open OpenXCVR kernel-module port N via `/sys/class/xcvr/xcvr<N>/eeprom`.
 /// Like [`open_eeprom`], the kernel's flat map reaches bank 0 only; no file
 /// writes occur. With the `linux-i2c` feature, an absent port is a transport
@@ -667,7 +713,7 @@ fn unavailable(call: &str) -> XcvrError {
     )
 }
 
-#[cfg(all(target_os = "linux", feature = "linux-i2c"))]
+#[cfg(target_os = "linux")]
 fn live_error(subject: &str, error: openxcvr_transports::Error) -> XcvrError {
     XcvrError::new(
         match error.kind {

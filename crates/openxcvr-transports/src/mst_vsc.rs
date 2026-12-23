@@ -1,0 +1,995 @@
+//! Linux transport to modules behind an NVIDIA Spectrum switch ASIC, over the
+//! `/dev/mst/*_pciconf*` device of NVIDIA's `mst_pciconf` driver.
+//!
+//! The cages of a Spectrum switch are wired to the ASIC, not to a CPU i2c adapter.
+//! The ASIC firmware accepts register requests through a mailbox in its PCIe
+//! vendor-specific capability, and its `MCIA` register reads and writes module memory
+//! by page, bank and offset. This module speaks that mailbox directly. It needs the
+//! `mst` driver loaded and permission to open its device, and no NVIDIA library or tool.
+//! Unlike [`crate::sx_core`] it reaches banked pages, and it does not depend on the
+//! `sx_core` driver.
+//!
+//! # Shared ownership
+//!
+//! The ASIC firmware and the switch operating system keep managing every module while
+//! this transport is open. One `MCIA` request (up to [`MCIA_MAX`] bytes, with its own
+//! page and bank) is atomic; a longer transfer, or a sequence such as a CDB exchange, is
+//! not. A transport opened for writing holds an advisory lock on its module, so two
+//! OpenXCVR processes never interleave, but nothing outside OpenXCVR honours it.
+//!
+//! Firmware can also accept a write and then discard or override it, for example while it
+//! holds a module in low power. A successful [`Transport::write`] means the write was
+//! carried to the module, not that the value stayed: read it back.
+//!
+//! # The mailbox lock
+//!
+//! NVIDIA's tools share the mailbox through a hardware semaphore. The ASIC keeps the first
+//! ticket written while the semaphore is free and ignores every other write until it is
+//! cleared. This transport never clears another owner's ticket. It holds its own for one
+//! request, with signals blocked so an interrupt cannot strand it, and clears it only once
+//! the ASIC reports the mailbox idle. If the ASIC never does, the ticket stays: releasing a
+//! mailbox that is still executing could corrupt the next owner's request.
+//!
+//! # Writes and errors
+//!
+//! Opening and probing write nothing to a module. Nothing is replayed. Page and bank
+//! selection bytes are refused, because every request carries its own page and bank. An
+//! error is marked [`crate::Error::write_may_have_applied`] unless the ASIC is known not to
+//! have started the write. A failed longer write names how many leading bytes were
+//! confirmed.
+
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::io;
+use std::os::fd::{AsFd, AsRawFd};
+use std::os::unix::fs::FileTypeExt;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use openxcvr_core::error::{IoError, ModuleError};
+use openxcvr_core::transport::{
+    Transport, I2C_ADDR_MODULE, I2C_ADDR_SFF8472_BASE, I2C_ADDR_SFF8472_DIAG,
+};
+
+use crate::unix_errno::{map_error_kind, Context};
+use crate::{Error, ErrorKind, Result};
+
+#[cfg(test)]
+#[path = "mst_vsc_tests.rs"]
+mod tests;
+
+/// Directory in which the `mst` driver creates its device nodes.
+pub const MST_DIR: &str = "/dev/mst";
+
+/// Most module bytes one `MCIA` request carries.
+pub const MCIA_MAX: usize = 48;
+
+/// SFF-8472 `A2h` in 7-bit form, as accepted by [`crate::eeprom_file`].
+const I2C_ADDR_DIAG_7BIT: u8 = 0x51;
+
+const VENDOR_NVIDIA: u32 = 0x15b3;
+
+/// `MGIR.hw_dev_id` of the switch ASICs whose registers this module knows. NICs, DPUs and
+/// InfiniBand switches share the mailbox but not the cage model.
+const CHIPS: &[(u16, &str)] = &[
+    (0xcb84, "Spectrum"),
+    (0xcf6c, "Spectrum-2"),
+    (0xcf70, "Spectrum-3"),
+    (0xcf80, "Spectrum-4"),
+];
+
+// Address spaces and offsets of the vendor-specific capability.
+const AS_ICMD: u32 = 0x3;
+const AS_SEMAPHORE: u32 = 0xa;
+const CONTROL: u32 = 0;
+const MAILBOX_SIZE: u32 = 0x1000;
+const MAILBOX: u32 = 0x10_0000;
+const BUSY: u32 = 1;
+const ACCESS_REGISTER: u32 = 0x9001;
+
+/// Bytes ahead of the register payload: a 16-byte operation TLV and a 4-byte register TLV.
+const HEADER: usize = 20;
+/// Bytes one buffer ioctl moves.
+const BUFFER: usize = 256;
+
+const MGIR: u16 = 0x9020;
+const MGPIR: u16 = 0x9100;
+const PLLP: u16 = 0x504a;
+const PMLP: u16 = 0x5002;
+const PMAOS: u16 = 0x5012;
+const MCIA: u16 = 0x9014;
+
+/// Highest local port number any known Spectrum ASIC uses.
+const LAST_LOCAL_PORT: u16 = 528;
+
+/// One module position on the switch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MstTarget {
+    /// The number printed on the faceplate, from one, as the ASIC's port map gives it.
+    Cage(u16),
+    /// The ASIC's own numbering, from zero. `slot` is nonzero only on modular switches.
+    Module {
+        /// Line card slot.
+        slot: u8,
+        /// Module index within the slot.
+        module: u8,
+    },
+}
+
+/// What the ASIC reports about one cage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MstCage {
+    /// The number printed on the faceplate.
+    pub cage: u16,
+    /// Line card slot; zero on fixed switches.
+    pub slot: u8,
+    /// Module index within the slot, from zero.
+    pub module: u8,
+    /// `PMAOS.oper_status`: 0 initializing, 1 plugged and enabled, 2 unplugged,
+    /// 3 plugged with an error.
+    pub oper_status: u8,
+    /// `PMAOS.error_type`, meaningful when `oper_status` is 3.
+    pub error_type: u8,
+}
+
+impl MstCage {
+    /// A module is plugged in. A module the firmware reports an error for, such as one
+    /// over the cage's power budget, is present: its memory is usually still readable.
+    #[must_use]
+    pub fn present(&self) -> bool {
+        self.oper_status != UNPLUGGED
+    }
+}
+
+const UNPLUGGED: u8 = 2;
+
+/// One switch ASIC and its cages.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MstSwitch {
+    /// The device node used.
+    pub device: PathBuf,
+    /// ASIC family, for example `Spectrum-4`.
+    pub chip: &'static str,
+    /// Firmware version as `major.minor.subminor`.
+    pub firmware: String,
+    /// Board identifier (PSID).
+    pub psid: String,
+    /// Cages in faceplate order.
+    pub cages: Vec<MstCage>,
+}
+
+impl MstSwitch {
+    /// Read the ASIC identity, its cage map and each cage's state. `device` may be omitted
+    /// when the host has exactly one switch device. No module memory is accessed.
+    pub fn read(device: Option<&Path>) -> Result<Self> {
+        let device = node_path(device, Path::new(MST_DIR))?;
+        Asic::open(Node::open(&device)?, TIMING)?.describe(device)
+    }
+}
+
+/// Caller-directed transport to one module. See the module documentation for what it does
+/// and does not exclude.
+#[derive(Debug)]
+pub struct MstModule(Module<Node>);
+
+impl MstModule {
+    /// Open a module for reads and writes. Fails with [`ErrorKind::Busy`] while another
+    /// OpenXCVR process has it open for writing, and with [`ErrorKind::Disconnected`] when
+    /// the cage does not exist or is empty.
+    pub fn open(device: Option<&Path>, target: MstTarget) -> Result<Self> {
+        Self::open_as(device, target, false)
+    }
+
+    /// Open a module like [`Self::open`], refusing every write and taking no lock.
+    pub fn open_read_only(device: Option<&Path>, target: MstTarget) -> Result<Self> {
+        Self::open_as(device, target, true)
+    }
+
+    fn open_as(device: Option<&Path>, target: MstTarget, read_only: bool) -> Result<Self> {
+        let device = node_path(device, Path::new(MST_DIR))?;
+        let asic = Asic::open(Node::open(&device)?, TIMING)?;
+        let module = Module::open(asic, target, read_only)?;
+        if !read_only {
+            let byte = u32::from(module.slot) << 8 | u32::from(module.module);
+            crate::ofd_lock::try_lock_fd_byte(module.asic.io.0.as_fd(), byte)?;
+        }
+        Ok(Self(module))
+    }
+}
+
+impl Transport for MstModule {
+    fn read(
+        &mut self,
+        slave_addr: u8,
+        page: u8,
+        bank: u8,
+        offset: u8,
+        buf: &mut [u8],
+    ) -> std::result::Result<(), ModuleError> {
+        self.0.read(slave_addr, page, bank, offset, buf)
+    }
+
+    fn write(
+        &mut self,
+        slave_addr: u8,
+        page: u8,
+        bank: u8,
+        offset: u8,
+        data: &[u8],
+    ) -> std::result::Result<(), ModuleError> {
+        self.0.write(slave_addr, page, bank, offset, data)
+    }
+
+    fn probe(&mut self) -> std::result::Result<(), ModuleError> {
+        self.0.probe()
+    }
+}
+
+/// The driver boundary. Every argument in both driver ABIs is an array of host-endian
+/// 32-bit words.
+trait MstIoctl {
+    fn ioctl(&mut self, request: u32, arg: &mut [u32]) -> io::Result<()>;
+}
+
+#[derive(Debug)]
+struct Node(File);
+
+impl Node {
+    fn open(path: &Path) -> Result<Self> {
+        let fail = |e: io::Error| {
+            Error::new(
+                map_error_kind(&e, Context::Open),
+                format!("opening {}: {e}", path.display()),
+            )
+        };
+        let file = File::options()
+            .read(true)
+            .write(true)
+            .open(path)
+            .map_err(fail)?;
+        if !file.metadata().map_err(fail)?.file_type().is_char_device() {
+            return Err(Error::new(
+                ErrorKind::Invalid,
+                format!("{} is not a character device", path.display()),
+            ));
+        }
+        Ok(Self(file))
+    }
+}
+
+impl MstIoctl for Node {
+    fn ioctl(&mut self, request: u32, arg: &mut [u32]) -> io::Result<()> {
+        // SAFETY: the descriptor is owned. Every request in `Abi` transfers exactly the
+        // initialized, writable words its caller passes, and none stores the pointer.
+        if unsafe { libc::ioctl(self.0.as_raw_fd(), request as _, arg.as_mut_ptr()) } < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+}
+
+/// The two incompatible ioctl numberings of the same driver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Abi {
+    params: u32,
+    params_words: usize,
+    read4: u32,
+    write4: u32,
+    read_buffer: u32,
+    write_buffer: u32,
+}
+
+/// The driver NVIDIA ships with MFT and on its switches.
+const ABI_MFT: Abi = Abi {
+    params: 0x8030_d206,
+    params_words: 12,
+    read4: 0x800c_d207,
+    write4: 0x400c_d208,
+    read_buffer: 0x810c_d204,
+    write_buffer: 0x410c_d205,
+};
+
+/// The driver in the open-source `mstflint` tree.
+const ABI_MSTFLINT: Abi = Abi {
+    params: 0x8028_d001,
+    params_words: 10,
+    read4: 0x800c_d101,
+    write4: 0x400c_d102,
+    read_buffer: 0x810c_d203,
+    write_buffer: 0x410c_d204,
+};
+
+/// Position of the PCI vendor ID in both parameter blocks.
+const PARAMS_VENDOR: usize = 6;
+
+#[derive(Debug, Clone, Copy)]
+struct Timing {
+    /// How long to wait for another owner to release the mailbox.
+    semaphore: Duration,
+    /// How long one request may take.
+    completion: Duration,
+    /// How long to wait, after a request overran, for the mailbox to become releasable.
+    drain: Duration,
+    poll: Duration,
+}
+
+const TIMING: Timing = Timing {
+    semaphore: Duration::from_secs(1),
+    completion: Duration::from_secs(2),
+    drain: Duration::from_secs(3),
+    poll: Duration::from_micros(50),
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Method {
+    Get = 1,
+    Set = 2,
+}
+
+/// One ASIC, reached through its register mailbox.
+#[derive(Debug)]
+struct Asic<I> {
+    io: I,
+    abi: Abi,
+    timing: Timing,
+    ticket: u32,
+    /// Largest request the mailbox accepts.
+    capacity: usize,
+    chip: &'static str,
+    firmware: String,
+    psid: String,
+}
+
+impl<I: MstIoctl> Asic<I> {
+    /// Identify the driver ABI, then the ASIC. Anything but a known Spectrum is refused.
+    fn open(mut io: I, timing: Timing) -> Result<Self> {
+        let abi = detect_abi(&mut io)?;
+        let mut asic = Self {
+            io,
+            abi,
+            timing,
+            ticket: new_ticket(),
+            capacity: BUFFER,
+            chip: "",
+            firmware: String::new(),
+            psid: String::new(),
+        };
+        let capacity = asic.read4(AS_ICMD, MAILBOX_SIZE)? as usize;
+        asic.capacity = capacity.min(BUFFER);
+
+        let mut mgir = [0u8; 160];
+        asic.get(MGIR, &mut mgir)?;
+        let field = |at: usize| u16::from_be_bytes([mgir[at], mgir[at + 1]]);
+        let id = field(0x02);
+        let Some((_, chip)) = CHIPS.iter().find(|(known, _)| *known == id) else {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!("device ID 0x{id:04x} is not a supported Spectrum switch ASIC"),
+            ));
+        };
+        asic.chip = chip;
+        asic.firmware = format!("{}.{}.{}", field(0x46), field(0x4a), field(0x4e));
+        asic.psid = mgir[0x30..0x40]
+            .iter()
+            .take_while(|b| b.is_ascii_graphic())
+            .map(|b| char::from(*b))
+            .collect();
+        Ok(asic)
+    }
+
+    fn ioctl(&mut self, what: &str, request: u32, arg: &mut [u32]) -> Result<()> {
+        self.io.ioctl(request, arg).map_err(|e| {
+            Error::new(
+                map_error_kind(&e, Context::Claim),
+                format!("{what} through the mst driver: {e}"),
+            )
+        })
+    }
+
+    fn read4(&mut self, space: u32, offset: u32) -> Result<u32> {
+        let mut arg = [space, offset, 0];
+        self.ioctl("reading ASIC config space", self.abi.read4, &mut arg)?;
+        Ok(arg[2])
+    }
+
+    fn write4(&mut self, space: u32, offset: u32, value: u32) -> Result<()> {
+        let mut arg = [space, offset, value];
+        self.ioctl("writing ASIC config space", self.abi.write4, &mut arg)
+    }
+
+    /// Move the mailbox contents. The driver takes host words and puts them on PCIe in
+    /// little-endian order, while the firmware reads the mailbox as a big-endian stream.
+    fn mailbox(&mut self, request: u32, frame: &mut [u8]) -> Result<()> {
+        let mut arg = [0u32; 3 + BUFFER / 4];
+        arg[0] = AS_ICMD;
+        arg[1] = MAILBOX;
+        arg[2] = frame.len() as u32;
+        for (word, bytes) in arg[3..].iter_mut().zip(frame.chunks_exact(4)) {
+            *word = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        }
+        self.ioctl("moving the ASIC mailbox", request, &mut arg)?;
+        for (word, bytes) in arg[3..].iter().zip(frame.chunks_exact_mut(4)) {
+            bytes.copy_from_slice(&word.to_be_bytes());
+        }
+        Ok(())
+    }
+
+    /// Run one register request and return its operation status, zero for success. On
+    /// success `payload` holds the reply. A failure of a `Set` is marked uncertain from the
+    /// moment execution was requested.
+    fn access(&mut self, register: u16, method: Method, payload: &mut [u8]) -> Result<u8> {
+        let mut buffer = [0u8; BUFFER];
+        let length = HEADER + payload.len();
+        if length > self.capacity {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "register 0x{register:04x} needs a {length}-byte mailbox; the ASIC offers {}",
+                    self.capacity
+                ),
+            ));
+        }
+        let frame = &mut buffer[..length];
+        let operation = u32::from(register) << 16 | (method as u32) << 8 | 1;
+        put_u32(frame, 0, 1 << 27 | 4 << 16);
+        put_u32(frame, 4, operation);
+        put_u32(frame, 16, 3 << 27 | (payload.len() as u32 / 4 + 1) << 16);
+        frame[HEADER..].copy_from_slice(payload);
+
+        let abi = self.abi;
+        let held = Held::acquire(self)?;
+        let control = held.asic.read4(AS_ICMD, CONTROL)?;
+        if control & BUSY != 0 {
+            return Err(Error::new(
+                ErrorKind::Busy,
+                "the ASIC mailbox is executing a request that no owner is waiting for",
+            ));
+        }
+        let control = control & 0xfffc | ACCESS_REGISTER << 16;
+        held.asic.write4(AS_ICMD, CONTROL, control)?;
+        held.asic.mailbox(abi.write_buffer, frame)?;
+
+        let submitted = |e: Error| match method {
+            Method::Get => e,
+            Method::Set => e.uncertain(),
+        };
+        held.asic
+            .write4(AS_ICMD, CONTROL, control | BUSY)
+            .map_err(submitted)?;
+        let control = held.asic.wait_idle().map_err(submitted)?;
+        let status = control >> 8 & 0xff;
+        if status != 0 {
+            return Err(submitted(Error::new(
+                ErrorKind::Io,
+                format!("the ASIC failed register 0x{register:04x}: mailbox status {status}"),
+            )));
+        }
+        held.asic
+            .mailbox(abi.read_buffer, frame)
+            .map_err(submitted)?;
+        drop(held);
+
+        // The reply repeats the operation word with the response bit set.
+        if get_u32(frame, 4) != operation | 1 << 15 {
+            return Err(submitted(Error::new(
+                ErrorKind::Protocol,
+                format!("the ASIC mailbox holds no reply to register 0x{register:04x}"),
+            )));
+        }
+        payload.copy_from_slice(&frame[HEADER..]);
+        Ok(frame[2] & 0x7f)
+    }
+
+    fn wait_idle(&mut self) -> Result<u32> {
+        let start = Instant::now();
+        loop {
+            let control = self.read4(AS_ICMD, CONTROL)?;
+            if control & BUSY == 0 {
+                return Ok(control);
+            }
+            if start.elapsed() >= self.timing.completion {
+                return Err(Error::new(
+                    ErrorKind::Timeout,
+                    "the ASIC did not complete the register request in time",
+                ));
+            }
+            thread::sleep(self.timing.poll);
+        }
+    }
+
+    fn get(&mut self, register: u16, payload: &mut [u8]) -> Result<()> {
+        match self.access(register, Method::Get, payload)? {
+            0 => Ok(()),
+            status => Err(operation_error(register, status)),
+        }
+    }
+
+    /// The faceplate map. Split ports share a cage and must agree about its module.
+    fn cage_map(&mut self) -> Result<BTreeMap<u16, (u8, u8)>> {
+        let mut map = BTreeMap::new();
+        for port in 1..=LAST_LOCAL_PORT {
+            let port_word = (u32::from(port) & 0xff) << 16 | (u32::from(port) >> 8 & 3) << 12;
+            let mut pllp = [0u8; 24];
+            put_u32(&mut pllp, 0, port_word);
+            // The ASIC rejects a local port that is not in use.
+            if self.access(PLLP, Method::Get, &mut pllp)? != 0 {
+                continue;
+            }
+            let label = (get_u32(&pllp, 0) & 0x3ff) as u16;
+            if label == 0 {
+                continue;
+            }
+            let mut pmlp = [0u8; 64];
+            put_u32(&mut pmlp, 0, port_word);
+            self.get(PMLP, &mut pmlp)?;
+            if get_u32(&pmlp, 0) & 0xff == 0 {
+                continue;
+            }
+            let lane = get_u32(&pmlp, 4);
+            let position = ((lane >> 8 & 0xf) as u8, lane as u8);
+            if *map.entry(label).or_insert(position) != position {
+                return Err(Error::new(
+                    ErrorKind::Protocol,
+                    format!("the ASIC maps cage {label} to more than one module"),
+                ));
+            }
+        }
+        Ok(map)
+    }
+
+    fn cage_state(&mut self, slot: u8, module: u8) -> Result<(u8, u8)> {
+        let mut pmaos = [0u8; 16];
+        put_u32(
+            &mut pmaos,
+            0,
+            u32::from(slot & 0xf) << 24 | u32::from(module) << 16,
+        );
+        self.get(PMAOS, &mut pmaos)?;
+        Ok((pmaos[3] & 0xf, pmaos[6] & 0x1f))
+    }
+
+    fn describe(mut self, device: PathBuf) -> Result<MstSwitch> {
+        let mut cages = Vec::new();
+        for (cage, (slot, module)) in self.cage_map()? {
+            let (oper_status, error_type) = self.cage_state(slot, module)?;
+            cages.push(MstCage {
+                cage,
+                slot,
+                module,
+                oper_status,
+                error_type,
+            });
+        }
+        Ok(MstSwitch {
+            device,
+            chip: self.chip,
+            firmware: self.firmware,
+            psid: self.psid,
+            cages,
+        })
+    }
+}
+
+/// Ownership of the mailbox for one request.
+struct Held<'a, I: MstIoctl> {
+    asic: &'a mut Asic<I>,
+    _signals: SignalsBlocked,
+}
+
+impl<'a, I: MstIoctl> Held<'a, I> {
+    fn acquire(asic: &'a mut Asic<I>) -> Result<Self> {
+        let start = Instant::now();
+        loop {
+            let mut owner = asic.read4(AS_SEMAPHORE, 0)?;
+            if owner == 0 {
+                let signals = SignalsBlocked::new();
+                asic.write4(AS_SEMAPHORE, 0, asic.ticket)?;
+                owner = asic.read4(AS_SEMAPHORE, 0)?;
+                if owner == asic.ticket {
+                    return Ok(Self {
+                        asic,
+                        _signals: signals,
+                    });
+                }
+            }
+            if start.elapsed() >= asic.timing.semaphore {
+                return Err(Error::new(
+                    ErrorKind::Busy,
+                    format!(
+                        "another process holds the ASIC mailbox (semaphore ticket 0x{owner:08x})"
+                    ),
+                ));
+            }
+            thread::sleep(asic.timing.poll);
+        }
+    }
+}
+
+impl<I: MstIoctl> Drop for Held<'_, I> {
+    fn drop(&mut self) {
+        let start = Instant::now();
+        loop {
+            if matches!(self.asic.read4(AS_ICMD, CONTROL), Ok(control) if control & BUSY == 0) {
+                let _ = self.asic.write4(AS_SEMAPHORE, 0, 0);
+                return;
+            }
+            if start.elapsed() >= self.asic.timing.drain {
+                return;
+            }
+            thread::sleep(self.asic.timing.poll);
+        }
+    }
+}
+
+/// Blocks signals on this thread, so one cannot end the process while it holds the mailbox.
+struct SignalsBlocked(libc::sigset_t);
+
+impl SignalsBlocked {
+    fn new() -> Self {
+        // SAFETY: both sets are valid for writes; an all-zero sigset_t is a valid value.
+        unsafe {
+            let mut all = std::mem::zeroed();
+            let mut previous = std::mem::zeroed();
+            libc::sigfillset(&mut all);
+            libc::pthread_sigmask(libc::SIG_BLOCK, &all, &mut previous);
+            Self(previous)
+        }
+    }
+}
+
+impl Drop for SignalsBlocked {
+    fn drop(&mut self) {
+        // SAFETY: the set was filled by pthread_sigmask on this thread; the guard never
+        // leaves the call that made it.
+        unsafe { libc::pthread_sigmask(libc::SIG_SETMASK, &self.0, std::ptr::null_mut()) };
+    }
+}
+
+/// One module position on an identified ASIC.
+#[derive(Debug)]
+struct Module<I> {
+    asic: Asic<I>,
+    slot: u8,
+    module: u8,
+    read_only: bool,
+}
+
+impl<I: MstIoctl> Module<I> {
+    fn open(mut asic: Asic<I>, target: MstTarget, read_only: bool) -> Result<Self> {
+        let absent = |message: String| Error::new(ErrorKind::Disconnected, message);
+        let (slot, module) = match target {
+            MstTarget::Module { slot, module } => (slot, module),
+            MstTarget::Cage(cage) => *asic
+                .cage_map()?
+                .get(&cage)
+                .ok_or_else(|| absent(format!("this switch has no cage {cage}")))?,
+        };
+        if slot > 0xf {
+            return Err(absent(format!("this switch has no slot {slot}")));
+        }
+        let mut mgpir = [0u8; 160];
+        put_u32(&mut mgpir, 0, u32::from(slot) << 28);
+        asic.get(MGPIR, &mut mgpir)?;
+        if module >= mgpir[7] {
+            return Err(absent(format!(
+                "slot {slot} of this switch has {} modules, so no module {module}",
+                mgpir[7]
+            )));
+        }
+        if asic.cage_state(slot, module)?.0 == UNPLUGGED {
+            return Err(absent("the cage is empty".into()));
+        }
+        Ok(Self {
+            asic,
+            slot,
+            module,
+            read_only,
+        })
+    }
+
+    /// One `MCIA` request for at most [`MCIA_MAX`] bytes.
+    fn mcia(&mut self, method: Method, at: Address, data: &mut [u8]) -> Result<()> {
+        let mut mcia = [0u8; 148];
+        put_u32(
+            &mut mcia,
+            0,
+            u32::from(self.module) << 16 | u32::from(self.slot) << 12,
+        );
+        mcia[4..8].copy_from_slice(&[at.device, at.page, 0, at.offset]);
+        mcia[9] = at.bank;
+        mcia[11] = data.len() as u8;
+        let bytes = 16..16 + data.len();
+        if method == Method::Set {
+            mcia[bytes.clone()].copy_from_slice(data);
+        }
+        let status = self.asic.access(MCIA, method, &mut mcia)?;
+        if status != 0 {
+            let error = operation_error(MCIA, status);
+            // Statuses up to 8 reject the request; the rest are failures while running it.
+            return Err(if method == Method::Set && status > 8 {
+                error.uncertain()
+            } else {
+                error
+            });
+        }
+        let (kind, started, reason) = match mcia[3] {
+            0 => {
+                if method == Method::Get {
+                    data.copy_from_slice(&mcia[bytes]);
+                }
+                return Ok(());
+            }
+            1 => (ErrorKind::Nack, true, "the module did not respond"),
+            2 => (
+                ErrorKind::Unsupported,
+                false,
+                "the switch does not support this module type",
+            ),
+            3 => (ErrorKind::Disconnected, false, "the cage is empty"),
+            9 => (ErrorKind::Nack, true, "the module's I2C bus failed"),
+            16 => (
+                ErrorKind::PermissionDenied,
+                false,
+                "the switch has this module disabled",
+            ),
+            _ => (ErrorKind::Io, true, "the switch reported an unknown status"),
+        };
+        let error = Error::new(kind, format!("{reason} (MCIA status {})", mcia[3]));
+        Err(if method == Method::Set && started {
+            error.uncertain()
+        } else {
+            error
+        })
+    }
+
+    fn transfer(&mut self, method: Method, mut at: Address, data: &mut [u8]) -> Result<()> {
+        let total = data.len();
+        let mut done = 0;
+        while done < total {
+            // Lower memory and the upper page are separate windows on the module.
+            let window = if at.offset < 128 { 128 } else { 256 };
+            let length = (total - done)
+                .min(MCIA_MAX)
+                .min(window - usize::from(at.offset));
+            self.mcia(method, at, &mut data[done..done + length])
+                .map_err(|mut e| {
+                    if method == Method::Set && done > 0 {
+                        e.detail
+                            .push_str(&format!("; the first {done} of {total} bytes were written"));
+                        return e.uncertain();
+                    }
+                    e
+                })?;
+            done += length;
+            at.offset = at.offset.wrapping_add(length as u8);
+        }
+        Ok(())
+    }
+}
+
+impl<I: MstIoctl> Transport for Module<I> {
+    fn read(
+        &mut self,
+        slave_addr: u8,
+        page: u8,
+        bank: u8,
+        offset: u8,
+        buf: &mut [u8],
+    ) -> std::result::Result<(), ModuleError> {
+        let at = address(slave_addr, page, bank, offset, buf.len()).map_err(module_error)?;
+        // Leave the caller's buffer alone unless the whole read succeeds.
+        let mut data = vec![0; buf.len()];
+        self.transfer(Method::Get, at, &mut data)
+            .map_err(module_error)?;
+        buf.copy_from_slice(&data);
+        Ok(())
+    }
+
+    fn write(
+        &mut self,
+        slave_addr: u8,
+        page: u8,
+        bank: u8,
+        offset: u8,
+        data: &[u8],
+    ) -> std::result::Result<(), ModuleError> {
+        let denied =
+            |message: String| module_error(Error::new(ErrorKind::PermissionDenied, message));
+        let at = address(slave_addr, page, bank, offset, data.len()).map_err(module_error)?;
+        if self.read_only {
+            return Err(denied("the module was opened read-only".into()));
+        }
+        // SFF-8472 A2h selects with byte 127 only. Byte 126 is the CMIS bank selection.
+        let first_select = if at.device == I2C_ADDR_DIAG_7BIT {
+            127
+        } else {
+            126
+        };
+        let end = usize::from(offset) + data.len();
+        if page == 0 && offset < 128 && end > first_select {
+            return Err(denied(format!(
+                "write to bytes {offset}-{} touches page selection; address the page directly",
+                end - 1
+            )));
+        }
+        self.transfer(Method::Set, at, &mut data.to_vec())
+            .map_err(module_error)
+    }
+
+    fn probe(&mut self) -> std::result::Result<(), ModuleError> {
+        self.read(I2C_ADDR_MODULE, 0, 0, 0, &mut [0u8; 1])
+    }
+}
+
+/// Module memory coordinates as `MCIA` takes them.
+#[derive(Debug, Clone, Copy)]
+struct Address {
+    device: u8,
+    page: u8,
+    bank: u8,
+    offset: u8,
+}
+
+fn address(slave_addr: u8, page: u8, bank: u8, offset: u8, len: usize) -> Result<Address> {
+    // SFF-8472 addresses A0h and A2h as flat 256-byte spaces; on paged modules an access
+    // may not run from lower memory into the upper page.
+    let (device, flat) = match slave_addr {
+        I2C_ADDR_MODULE => (I2C_ADDR_MODULE, false),
+        I2C_ADDR_SFF8472_BASE => (I2C_ADDR_MODULE, true),
+        I2C_ADDR_SFF8472_DIAG | I2C_ADDR_DIAG_7BIT => (I2C_ADDR_DIAG_7BIT, true),
+        _ => {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!("unknown module address 0x{slave_addr:02x}"),
+            ))
+        }
+    };
+    if offset < 128 && page != 0 {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            format!("lower-memory offset {offset} requires page 0x00, got page 0x{page:02x}"),
+        ));
+    }
+    let end = if offset < 128 && !flat { 128 } else { 256 };
+    if usize::from(offset) + len > end {
+        return Err(Error::new(
+            ErrorKind::Invalid,
+            format!("access crosses byte {end}: page 0x{page:02x} offset {offset} length {len}"),
+        ));
+    }
+    Ok(Address {
+        device,
+        page,
+        bank,
+        offset,
+    })
+}
+
+/// The device to use: the one named, or the only switch device in `dir`.
+fn node_path(device: Option<&Path>, dir: &Path) -> Result<PathBuf> {
+    let name = |path: &Path| {
+        path.file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
+    if let Some(device) = device {
+        // The `pci_cr` nodes map ASIC registers directly, past the firmware's checks.
+        if name(device).contains("_pci_cr") {
+            return Err(Error::new(
+                ErrorKind::PermissionDenied,
+                format!(
+                    "{} gives raw register access; use the matching pciconf device",
+                    device.display()
+                ),
+            ));
+        }
+        if device.parent() != Some(dir) || !name(device).contains("_pciconf") {
+            return Err(Error::new(
+                ErrorKind::Invalid,
+                format!(
+                    "{} is not a {}/*_pciconf* device",
+                    device.display(),
+                    dir.display()
+                ),
+            ));
+        }
+        return Ok(device.into());
+    }
+    let none = || {
+        Error::new(
+            ErrorKind::Disconnected,
+            format!(
+                "no {}/*_pciconf* device; is the mst driver loaded?",
+                dir.display()
+            ),
+        )
+    };
+    let entries = match fs::read_dir(dir) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(none()),
+        entries => entries.and_then(|list| list.collect::<io::Result<Vec<_>>>()),
+    }
+    .map_err(|e| {
+        Error::new(
+            map_error_kind(&e, Context::Open),
+            format!("listing {}: {e}", dir.display()),
+        )
+    })?;
+    let mut found: Vec<PathBuf> = entries
+        .iter()
+        .map(fs::DirEntry::path)
+        .filter(|path| name(path).contains("_pciconf"))
+        .collect();
+    found.sort();
+    match found.len() {
+        0 => Err(none()),
+        1 => Ok(found.remove(0)),
+        _ => {
+            let list: Vec<_> = found.iter().map(|p| p.display().to_string()).collect();
+            Err(Error::new(
+                ErrorKind::Invalid,
+                format!("more than one mst device; name one of {}", list.join(", ")),
+            ))
+        }
+    }
+}
+
+fn detect_abi(io: &mut impl MstIoctl) -> Result<Abi> {
+    for abi in [ABI_MFT, ABI_MSTFLINT] {
+        let mut params = [0u32; 12];
+        match io.ioctl(abi.params, &mut params[..abi.params_words]) {
+            Ok(()) if params[PARAMS_VENDOR] == VENDOR_NVIDIA => return Ok(abi),
+            Ok(()) => {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!("PCI vendor 0x{:04x} is not NVIDIA", params[PARAMS_VENDOR]),
+                ))
+            }
+            // Drivers reject a request number they do not know with either of these.
+            Err(e) if matches!(e.raw_os_error(), Some(libc::EINVAL | libc::ENOTTY)) => {}
+            Err(e) => {
+                return Err(Error::new(
+                    map_error_kind(&e, Context::Claim),
+                    format!("identifying the mst driver: {e}"),
+                ))
+            }
+        }
+    }
+    Err(Error::new(
+        ErrorKind::Unsupported,
+        "the device answers neither known mst driver interface",
+    ))
+}
+
+/// A semaphore ticket no other live handle uses: the process ID, which other tools use as
+/// theirs, plus a high bit and a per-process count.
+fn new_ticket() -> u32 {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let count = NEXT.fetch_add(1, Ordering::Relaxed) & 0xff;
+    1 << 30 | (std::process::id() & 0x3f_ffff) << 8 | count
+}
+
+fn operation_error(register: u16, status: u8) -> Error {
+    let kind = match status {
+        1 => ErrorKind::Busy,
+        2..=6 => ErrorKind::Unsupported,
+        _ => ErrorKind::Io,
+    };
+    Error::new(
+        kind,
+        format!("the ASIC rejected register 0x{register:04x}: status {status}"),
+    )
+}
+
+fn module_error(error: Error) -> ModuleError {
+    ModuleError::Io(IoError::with_source(error.detail.clone(), error))
+}
+
+fn get_u32(bytes: &[u8], at: usize) -> u32 {
+    u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+}
+
+fn put_u32(bytes: &mut [u8], at: usize, value: u32) {
+    bytes[at..at + 4].copy_from_slice(&value.to_be_bytes());
+}

@@ -1,9 +1,9 @@
 use std::{cell::RefCell, collections::VecDeque, rc::Rc, time::Duration};
 
 use openxcvr::xcvr::{
-    open_transport, plan_select_application, ApplicationSelectFailure as Failure,
-    ApplicationSelectStepper, ErrorKind, OpenOptions, Standard, StepAction, StepFailure,
-    StepOutcome,
+    apply_application_select, open_transport, plan_select_application,
+    ApplicationSelectFailure as Failure, ApplicationSelectStepper, ErrorKind, OpenOptions,
+    Standard, StepAction, StepFailure, StepOutcome,
 };
 use openxcvr_core::{
     error::ModuleError, transport::Transport, types::management::Range, Family, Rev,
@@ -287,6 +287,89 @@ fn handle_only_plans_and_caller_applies_and_waits_for_every_selected_lane() {
         Duration::MAX,
     );
     assert!(matches!(plan.next_action(), StepAction::Finished { .. }));
+}
+
+/// Lets the library carry out the plan itself, against the same scripted module.
+struct Direct<'a>(&'a mut Module);
+
+impl Transport for Direct<'_> {
+    fn read(
+        &mut self,
+        address: u8,
+        page: u8,
+        bank: u8,
+        offset: u8,
+        buf: &mut [u8],
+    ) -> Result<(), ModuleError> {
+        if self.0.unreadable_nad == Some(page) {
+            return Err(ModuleError::Io("NAD window unavailable".into()));
+        }
+        buf.copy_from_slice(&self.0.read(Range {
+            address,
+            page,
+            bank,
+            offset,
+            len: buf.len() as u16,
+        }));
+        Ok(())
+    }
+
+    fn write(
+        &mut self,
+        address: u8,
+        page: u8,
+        bank: u8,
+        offset: u8,
+        data: &[u8],
+    ) -> Result<(), ModuleError> {
+        let len = data.len() as u16;
+        self.0.write(
+            Range {
+                address,
+                page,
+                bank,
+                offset,
+                len,
+            },
+            data,
+        );
+        Ok(())
+    }
+
+    fn probe(&mut self) -> Result<(), ModuleError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn the_library_carries_out_a_selection_when_asked() {
+    let mut module = Module::new();
+    let mut plan = plan();
+    apply_application_select(&mut Direct(&mut module), &mut plan).unwrap();
+    let StepAction::Finished { outcome } = plan.next_action() else {
+        panic!("expected success, got {:?}", plan.next_action());
+    };
+    assert_eq!((outcome.application, outcome.lane_mask), (1, MASK));
+    assert_eq!(module.writes.len(), 3);
+    assert!(module.states.is_empty());
+
+    let mut rejecting = Module::new();
+    rejecting.config_status = 0x22;
+    let error =
+        apply_application_select(&mut Direct(&mut rejecting), &mut self::plan()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidData);
+    assert!(error.message().contains("Lane 2"), "{error}");
+
+    let mut failing = Module::new();
+    failing.advertise_nad();
+    failing.unreadable_nad = Some(0x19);
+    let error = apply_application_select(&mut Direct(&mut failing), &mut self::plan()).unwrap_err();
+    assert!(failing.writes.is_empty());
+    assert_eq!(error.kind(), ErrorKind::Transport);
+    assert_eq!(
+        error.message(),
+        "transport I/O error: NAD window unavailable"
+    );
 }
 
 fn footprint(range: &Range) -> (u8, u8, u8, u16) {

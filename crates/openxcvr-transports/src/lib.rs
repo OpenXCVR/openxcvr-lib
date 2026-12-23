@@ -31,6 +31,8 @@ pub mod hid;
 pub mod host_state;
 #[cfg(all(feature = "linux-i2c", target_os = "linux"))]
 pub mod i2cdev;
+#[cfg(target_os = "linux")]
+pub mod mst_vsc;
 pub mod ofd_lock;
 pub mod paged;
 #[cfg(target_os = "linux")]
@@ -163,8 +165,8 @@ pub fn remaining(deadline: Instant) -> Result<std::time::Duration> {
 }
 
 /// Centralized Unix `errno` → [`ErrorKind`] mapping shared by `i2cdev`,
-/// `eeprom_file`, `sx_core`, and `ofd_lock` so identical OS conditions classify uniformly
-/// across backends (`ENOTTY`/`EOPNOTSUPP` → `Unsupported`, `ELOOP` →
+/// `eeprom_file`, `sx_core`, `mst_vsc`, and `ofd_lock` so identical OS conditions classify
+/// uniformly across backends (`ENOTTY`/`EOPNOTSUPP` → `Unsupported`, `ELOOP` →
 /// `PermissionDenied`, etc.).
 #[cfg(unix)]
 pub(crate) mod unix_errno {

@@ -10,6 +10,7 @@ mod unified_controls;
 mod unified_correctness;
 mod unified_diagnostics;
 mod unified_error_provenance;
+mod unified_execute;
 mod unified_firmware_stepper;
 mod unified_handle;
 mod unified_health;

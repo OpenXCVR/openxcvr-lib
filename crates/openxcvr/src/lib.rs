@@ -22,7 +22,7 @@
 //!
 //! The unified `xcvr` API is the front door. [`open_path`] opens a capture
 //! on disk, [`open_bytes`] opens supplied bytes, and [`open_transport`],
-//! [`open_i2c`], [`open_eeprom`], [`open_sx_core`] and [`open_kmod`] open
+//! [`open_i2c`], [`open_eeprom`], [`open_sx_core`], `open_mst` and [`open_kmod`] open
 //! caller-owned or live sources; each returns an [`Xcvr`] handle whose queries answer in
 //! the unified vocabulary ([`Identity`], [`Media`], [`Readings`],
 //! [`Health`], [`Status`]) and carry the [`Standard`] they were decoded
@@ -156,6 +156,9 @@ pub use xcvr::{
     PageSet, RawPage, ReadRequest, Readings, Standard, Status, Step, Summary, TransportErrorDetail,
     TrippedBound, UnresolvedPage, UnresolvedReason, Value, WriteOnlyBits, Xcvr, XcvrError,
 };
+
+#[cfg(target_os = "linux")]
+pub use xcvr::{open_mst, read_mst_switch, MstCage, MstSwitch, MstTarget};
 
 // Advanced layer: the unified any-version detection entry points and the
 // positional `UnifiedModule` constructors.

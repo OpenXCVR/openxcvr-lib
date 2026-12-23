@@ -197,6 +197,66 @@ fn cdb_epl_matches_base_wire_trace() {
 }
 
 #[test]
+fn raw_exchange_has_the_typed_trace_and_returns_the_reply_bytes() {
+    let transfers = |plan: CdbRawPlan, fake: &mut MockTransport| {
+        crate::operation::drive(fake, plan, CdbRawPlan::action, CdbRawPlan::step)
+    };
+    let reply: Vec<u8> = (0..36).collect();
+    let mut typed = MockTransport::new();
+    typed.stage_reply(&reply);
+    Cdb::send::<CmisCdbModuleFeatures, _>(&mut typed, &CmisCdbModuleFeaturesRequest, 1).unwrap();
+    let mut raw = MockTransport::new();
+    raw.stage_reply(&reply);
+    let plan = CdbRawPlan::new(0x0040, &[], Rev::CMIS_5_3, 1).unwrap();
+    assert_eq!(transfers(plan, &mut raw).unwrap(), reply);
+    assert_eq!(raw.write_log, typed.write_log);
+
+    // A vendor opcode with a payload; its empty reply is legitimate.
+    let mut vendor = MockTransport::new();
+    let plan = CdbRawPlan::new(0x8001, &[7, 9], Rev::CMIS_5_3, 1).unwrap();
+    assert_eq!(transfers(plan, &mut vendor).unwrap(), []);
+    assert_eq!(
+        vendor.write_log[0].4,
+        [0, 0, 2, !(0x80 + 1 + 2 + 7 + 9), 0, 0, 7, 9]
+    );
+
+    let mut extended = MockTransport::new();
+    extended.pending_epl_header = Some([0xf0, cdb_chkcode(&[], &[1; 128])]);
+    extended.page_a0 = [1; 128];
+    let plan = CdbRawPlan::new(0x0211, &[], Rev::CMIS_5_3, 1).unwrap();
+    assert_eq!(transfers(plan, &mut extended).unwrap(), [1; 128]);
+
+    for (status, stage) in [(0x42, vec![]), (0x01, vec![1])] {
+        let mut fake = MockTransport::new();
+        fake.set_cdb_status(status);
+        fake.stage_reply(&stage);
+        fake.reply_checksum_override = Some(0);
+        let plan = CdbRawPlan::new(0x0040, &[], Rev::CMIS_5_3, 1).unwrap();
+        assert!(matches!(
+            (status, transfers(plan, &mut fake)),
+            (0x42, Err(CdbError::Failed { status: 0x42 }))
+                | (0x01, Err(CdbError::ChecksumMismatch))
+        ));
+    }
+}
+
+#[test]
+fn raw_exchange_refuses_what_the_revision_does_not_define() {
+    assert!(matches!(
+        CdbRawPlan::new(0x0100, &[], Rev::CMIS_3_0, 1),
+        Err(CdbError::UnsupportedInRev { .. })
+    ));
+    assert!(matches!(
+        CdbRawPlan::new(0x8001, &[], Rev::SFF8636_2_0, 1),
+        Err(CdbError::UnsupportedRevision { .. })
+    ));
+    assert!(matches!(
+        CdbRawPlan::new(0x8001, &[0; 121], Rev::CMIS_5_3, 1),
+        Err(CdbError::LplTooLong)
+    ));
+}
+
+#[test]
 fn test_module_features_success() {
     let mut transport = MockTransport::new();
     transport.stage_reply(&[0u8; 36]);
@@ -701,7 +761,7 @@ fn poll_zero_budget_and_busy_fail_closed_without_underflow() {
     // to 0 and return Timeout instead of underflowing to u32::MAX.
     let mut plan =
         CdbPlan::<CmisCdbAbortProcessing, _>::prepare(&CmisCdbAbortProcessingRequest, 0).unwrap();
-    plan.phase = ExchangePhase::Poll;
+    plan.exchange.phase = ExchangePhase::Poll;
     let step_result = plan.step(Ok(TransferResult::Read(&[0x83])));
     assert!(matches!(step_result, Err(CdbError::Timeout)));
 }

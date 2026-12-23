@@ -1,0 +1,725 @@
+//! Tests over a fake ASIC that sits below the ioctl boundary and parses the same wire
+//! frames the hardware does. Status codes, replies to unused ports, the semaphore latch
+//! and the parameter block follow an SN5600 measured on 2026-12-22.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use super::*;
+use crate::classify;
+
+const FAST: Timing = Timing {
+    semaphore: Duration::from_millis(30),
+    completion: Duration::from_millis(20),
+    drain: Duration::from_millis(60),
+    poll: Duration::from_micros(200),
+};
+
+/// How the mailbox behaves once a request is submitted.
+#[derive(Clone, Copy, PartialEq)]
+enum Engine {
+    Immediate,
+    /// Finishes this long after submission.
+    Slow(Duration),
+    /// Never finishes.
+    Wedged,
+    /// Accepts the request, then every config-space read fails.
+    Unreadable,
+}
+
+struct Fake {
+    abi: Abi,
+    params: [u32; 12],
+    device_id: u16,
+    modules: u8,
+    /// Local port to (label, width, slot, module).
+    ports: HashMap<u16, (u16, u8, u8, u8)>,
+    /// (slot, module) to (oper_status, error_type).
+    states: HashMap<(u8, u8), (u8, u8)>,
+    /// (device, page, bank, offset) to byte. Lower memory uses page and bank zero.
+    memory: HashMap<(u8, u8, u8, u8), u8>,
+    mcia_status: u8,
+    /// Report an empty cage to every `MCIA` request after this many.
+    mcia_limit: usize,
+    operation_status: u8,
+    engine: Engine,
+
+    semaphore: u32,
+    /// Reads of the semaphore after which a foreign owner releases it.
+    foreign_release: Option<usize>,
+    /// Another owner's ticket that reaches the hardware just ahead of the next one.
+    foreign_first: Option<u32>,
+    /// Leave the request in the mailbox instead of a reply.
+    no_reply: bool,
+    /// What the driver returns for a request it does not know.
+    unknown_errno: i32,
+    control: u32,
+    mailbox: [u8; 256],
+    done_at: Option<Instant>,
+    /// `MCIA` requests seen: (method, device, page, bank, offset, size).
+    mcia: Vec<(u8, u8, u8, u8, u8, u8)>,
+    released_while_busy: bool,
+}
+
+#[derive(Clone)]
+struct Shared(Rc<RefCell<Fake>>);
+
+impl Shared {
+    fn new() -> Self {
+        let mut ports = HashMap::new();
+        for port in 241..=248 {
+            ports.insert(port, (1, 1, 0, 0));
+        }
+        ports.insert(245, (2, 8, 0, 1));
+        ports.insert(257, (65, 1, 0, 64));
+        let mut memory = HashMap::new();
+        for offset in 0..=255u8 {
+            memory.insert((0x50, 0, 0, offset), offset ^ 0x5a);
+            memory.insert((0x51, 0, 0, offset), offset ^ 0xa5);
+            memory.insert((0x50, 0x20, 1, offset), offset.wrapping_mul(3));
+        }
+        let mut params = [0; 12];
+        params[PARAMS_VENDOR] = VENDOR_NVIDIA;
+        Self(Rc::new(RefCell::new(Fake {
+            abi: ABI_MFT,
+            params,
+            device_id: 0xcf80,
+            modules: 65,
+            ports,
+            states: [((0, 0), (3, 7)), ((0, 1), (1, 0)), ((0, 64), (2, 0))].into(),
+            memory,
+            mcia_status: 0,
+            mcia_limit: usize::MAX,
+            operation_status: 0,
+            engine: Engine::Immediate,
+            semaphore: 0,
+            foreign_release: None,
+            foreign_first: None,
+            no_reply: false,
+            unknown_errno: libc::EINVAL,
+            control: 0,
+            mailbox: [0; 256],
+            done_at: None,
+            mcia: Vec::new(),
+            released_while_busy: false,
+        })))
+    }
+
+    fn set(self, change: impl FnOnce(&mut Fake)) -> Self {
+        change(&mut self.0.borrow_mut());
+        self
+    }
+
+    fn asic(&self) -> Result<Asic<Shared>> {
+        Asic::open(self.clone(), FAST)
+    }
+
+    fn module(&self) -> Module<Shared> {
+        self.open(MstTarget::Cage(1)).unwrap()
+    }
+
+    fn open(&self, target: MstTarget) -> Result<Module<Shared>> {
+        Module::open(self.asic()?, target, false)
+    }
+
+    fn semaphore(&self) -> u32 {
+        self.0.borrow().semaphore
+    }
+}
+
+impl MstIoctl for Shared {
+    fn ioctl(&mut self, request: u32, arg: &mut [u32]) -> io::Result<()> {
+        self.0.borrow_mut().ioctl(request, arg)
+    }
+}
+
+impl Fake {
+    fn ioctl(&mut self, request: u32, arg: &mut [u32]) -> io::Result<()> {
+        assert_eq!((request >> 16 & 0x3fff) as usize, arg.len() * 4);
+        let abi = self.abi;
+        if request == abi.params {
+            let words = arg.len();
+            arg.copy_from_slice(&self.params[..words]);
+        } else if request == abi.read4 {
+            arg[2] = self.read4(arg[0], arg[1])?;
+        } else if request == abi.write4 {
+            self.write4(arg[0], arg[1], arg[2]);
+        } else if request == abi.read_buffer || request == abi.write_buffer {
+            assert_eq!((arg[0], arg[1]), (AS_ICMD, MAILBOX));
+            assert_ne!(self.semaphore, 0, "mailbox touched without the semaphore");
+            assert_eq!(self.control & BUSY, 0, "mailbox touched while executing");
+            let length = arg[2] as usize;
+            assert!(length <= 256 && length % 4 == 0);
+            for (word, bytes) in arg[3..]
+                .iter_mut()
+                .zip(self.mailbox[..length].chunks_mut(4))
+            {
+                // PCIe carries the word little-endian; the firmware's stream is that word
+                // in big-endian order.
+                if request == abi.write_buffer {
+                    bytes.copy_from_slice(&word.to_be_bytes());
+                } else {
+                    *word = u32::from_be_bytes(bytes.try_into().unwrap());
+                }
+            }
+        } else {
+            return Err(io::Error::from_raw_os_error(self.unknown_errno));
+        }
+        Ok(())
+    }
+
+    fn read4(&mut self, space: u32, offset: u32) -> io::Result<u32> {
+        match (space, offset) {
+            (AS_ICMD, MAILBOX_SIZE) => Ok(256),
+            (AS_ICMD, CONTROL) => {
+                if self.engine == Engine::Unreadable && self.control & BUSY != 0 {
+                    return Err(io::Error::from_raw_os_error(libc::EIO));
+                }
+                if self.done_at.is_some_and(|at| Instant::now() >= at) {
+                    self.done_at = None;
+                    self.control &= !BUSY;
+                }
+                Ok(self.control)
+            }
+            (AS_SEMAPHORE, 0) => {
+                match &mut self.foreign_release {
+                    Some(0) => {
+                        self.semaphore = 0;
+                        self.foreign_release = None;
+                    }
+                    Some(left) => *left -= 1,
+                    None => {}
+                }
+                Ok(self.semaphore)
+            }
+            _ => panic!("read of unknown space {space:#x} offset {offset:#x}"),
+        }
+    }
+
+    fn write4(&mut self, space: u32, offset: u32, value: u32) {
+        match (space, offset) {
+            (AS_SEMAPHORE, 0) if value == 0 => {
+                self.released_while_busy |= self.control & BUSY != 0;
+                self.semaphore = 0;
+            }
+            // The hardware keeps the first ticket.
+            (AS_SEMAPHORE, 0) if self.semaphore == 0 => {
+                self.semaphore = self.foreign_first.take().unwrap_or(value);
+            }
+            // It would ignore this one, but asking again must wait for a free semaphore.
+            (AS_SEMAPHORE, 0) => panic!("ticket written over another owner's"),
+            (AS_ICMD, CONTROL) => {
+                assert_ne!(self.semaphore, 0, "control written without the semaphore");
+                self.control = value;
+                if value & BUSY != 0 {
+                    assert_eq!(value >> 16, ACCESS_REGISTER);
+                    self.execute();
+                    match self.engine {
+                        Engine::Immediate => self.control &= !BUSY,
+                        Engine::Slow(time) => self.done_at = Some(Instant::now() + time),
+                        Engine::Wedged | Engine::Unreadable => {}
+                    }
+                }
+            }
+            _ => panic!("write to unknown space {space:#x} offset {offset:#x}"),
+        }
+    }
+
+    fn execute(&mut self) {
+        assert_eq!(get_u32(&self.mailbox, 0), 0x0804_0000);
+        let operation = get_u32(&self.mailbox, 4);
+        assert_eq!(operation & 0xff, 1);
+        let method = (operation >> 8 & 0x7f) as u8;
+        let words = (get_u32(&self.mailbox, 16) >> 16 & 0x7ff) as usize - 1;
+        assert_eq!(get_u32(&self.mailbox, 16) >> 27, 3);
+        let mut payload = self.mailbox[HEADER..HEADER + words * 4].to_vec();
+        let status = self.register((operation >> 16) as u16, method, &mut payload);
+        self.mailbox[2] = status;
+        if !self.no_reply {
+            put_u32(&mut self.mailbox, 4, operation | 1 << 15);
+        }
+        self.mailbox[HEADER..HEADER + words * 4].copy_from_slice(&payload);
+    }
+
+    fn register(&mut self, register: u16, method: u8, p: &mut [u8]) -> u8 {
+        let port = u16::from(p[1]) | u16::from(p[2] >> 4 & 3) << 8;
+        match (register, p.len()) {
+            (MGIR, 160) => {
+                p[2..4].copy_from_slice(&self.device_id.to_be_bytes());
+                p[0x30..0x3d].copy_from_slice(b"MT_0000000919");
+                for (at, value) in [(0x46, 34u16), (0x4a, 2016), (0x4e, 1050)] {
+                    p[at..at + 2].copy_from_slice(&value.to_be_bytes());
+                }
+            }
+            (MGPIR, 160) => p[7] = self.modules,
+            (PLLP, 24) => match self.ports.get(&port) {
+                Some((label, ..)) => p[2..4].copy_from_slice(&label.to_be_bytes()),
+                None => return 7,
+            },
+            (PMLP, 64) => match self.ports.get(&port) {
+                Some((_, width, slot, module)) => {
+                    p[3] = *width;
+                    p[6] = *slot;
+                    p[7] = *module;
+                }
+                None => return 7,
+            },
+            (PMAOS, 16) => match self.states.get(&(p[0] & 0xf, p[1])) {
+                Some((oper, error)) => {
+                    p[3] = *oper;
+                    p[6] = *error;
+                }
+                None => return 7,
+            },
+            (MCIA, 148) => return self.mcia(method, p),
+            _ => return 4,
+        }
+        0
+    }
+
+    fn mcia(&mut self, method: u8, p: &mut [u8]) -> u8 {
+        assert_eq!(
+            (p[0], p[1], p[2]),
+            (0, 0, 0),
+            "lock, module and slot fields"
+        );
+        let (device, page, bank, offset, size) = (p[4], p[5], p[9], p[7], p[11]);
+        self.mcia.push((method, device, page, bank, offset, size));
+        if self.operation_status != 0 {
+            return self.operation_status;
+        }
+        p[3] = if self.mcia.len() > self.mcia_limit {
+            3
+        } else {
+            self.mcia_status
+        };
+        if p[3] == 0 {
+            for i in 0..size {
+                let key = if offset < 128 {
+                    (device, 0, 0, offset + i)
+                } else {
+                    (device, page, bank, offset + i)
+                };
+                let cell = self.memory.entry(key).or_default();
+                if method == Method::Set as u8 {
+                    *cell = p[16 + usize::from(i)];
+                } else {
+                    p[16 + usize::from(i)] = *cell;
+                }
+            }
+        }
+        0
+    }
+}
+
+/// The transport kind and whether the write may have reached the module.
+fn failure<T: std::fmt::Debug>(result: std::result::Result<T, ModuleError>) -> (ErrorKind, bool) {
+    let err = result.expect_err("operation must fail");
+    let inner = classify::transport_failure(&err).expect("transport error in the source chain");
+    (inner.kind, inner.write_may_have_applied)
+}
+
+fn kind<T>(result: Result<T>) -> ErrorKind {
+    match result {
+        Ok(_) => panic!("operation must fail"),
+        Err(e) => {
+            assert!(!e.write_may_have_applied);
+            e.kind
+        }
+    }
+}
+
+#[test]
+fn identifies_the_switch_through_either_driver_abi() {
+    for (abi, errno) in [
+        (ABI_MFT, libc::EINVAL),
+        (ABI_MSTFLINT, libc::EINVAL),
+        (ABI_MSTFLINT, libc::ENOTTY),
+    ] {
+        let fake = Shared::new().set(|f| {
+            f.abi = abi;
+            f.unknown_errno = errno;
+        });
+        let asic = fake.asic().unwrap();
+        assert_eq!(asic.abi, abi);
+        assert_eq!(
+            (asic.chip, asic.firmware.as_str(), asic.psid.as_str()),
+            ("Spectrum-4", "34.2016.1050", "MT_0000000919")
+        );
+    }
+}
+
+#[test]
+fn refuses_other_vendors_drivers_and_asics() {
+    let fake = Shared::new().set(|f| f.params[PARAMS_VENDOR] = 0x8086);
+    assert_eq!(kind(fake.asic()), ErrorKind::Unsupported);
+
+    let fake = Shared::new().set(|f| f.abi.params = 0);
+    assert_eq!(kind(fake.asic()), ErrorKind::Unsupported);
+
+    // A ConnectX-6 Dx NIC answers the same mailbox.
+    let fake = Shared::new().set(|f| f.device_id = 0x101d);
+    assert_eq!(kind(fake.asic()), ErrorKind::Unsupported);
+}
+
+#[test]
+fn describes_every_cage_with_its_state() {
+    let fake = Shared::new();
+    let switch = fake.asic().unwrap().describe("/dev/mst/x".into()).unwrap();
+    let cages: Vec<_> = switch
+        .cages
+        .iter()
+        .map(|c| (c.cage, c.slot, c.module, c.oper_status, c.error_type))
+        .collect();
+    assert_eq!(cages, [(1, 0, 0, 3, 7), (2, 0, 1, 1, 0), (65, 0, 64, 2, 0)]);
+    let present: Vec<_> = switch.cages.iter().map(MstCage::present).collect();
+    assert_eq!(present, [true, true, false]);
+    assert!(fake.0.borrow().mcia.is_empty());
+}
+
+#[test]
+fn refuses_split_ports_that_disagree_about_their_module() {
+    let fake = Shared::new().set(|f| {
+        f.ports.insert(248, (1, 1, 0, 5));
+    });
+    assert_eq!(kind(fake.open(MstTarget::Cage(1))), ErrorKind::Protocol);
+}
+
+#[test]
+fn unmapped_out_of_range_and_empty_positions_are_absent() {
+    let fake = Shared::new().set(|f| {
+        f.ports.insert(300, (3, 0, 0, 2)); // labelled, but no lanes
+    });
+    for target in [
+        MstTarget::Cage(0),
+        MstTarget::Cage(3),
+        MstTarget::Cage(66),
+        MstTarget::Cage(65), // unplugged
+        MstTarget::Module {
+            slot: 0,
+            module: 65,
+        },
+        MstTarget::Module {
+            slot: 16,
+            module: 0,
+        },
+    ] {
+        assert_eq!(
+            kind(fake.open(target)),
+            ErrorKind::Disconnected,
+            "{target:?}"
+        );
+    }
+    assert!(fake.0.borrow().mcia.is_empty());
+    assert!(fake.open(MstTarget::Module { slot: 0, module: 1 }).is_ok());
+}
+
+#[test]
+fn reads_a_banked_page_in_atomic_chunks() {
+    let fake = Shared::new();
+    let mut page = [0; 128];
+    fake.module().read(0x50, 0x20, 1, 128, &mut page).unwrap();
+    let expected: Vec<u8> = (128..=255u8).map(|o| o.wrapping_mul(3)).collect();
+    assert_eq!(page[..], expected[..]);
+    assert_eq!(
+        fake.0.borrow().mcia,
+        [
+            (1, 0x50, 0x20, 1, 128, 48),
+            (1, 0x50, 0x20, 1, 176, 48),
+            (1, 0x50, 0x20, 1, 224, 32),
+        ]
+    );
+    assert_eq!(fake.semaphore(), 0);
+}
+
+#[test]
+fn addresses_sfp_spaces_as_flat_windows() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    let mut base = [0; 256];
+    module.read(0xa0, 0, 0, 0, &mut base).unwrap();
+    assert!((0..=255u8).all(|o| base[usize::from(o)] == o ^ 0x5a));
+    let mut diag = [0; 2];
+    for address in [0xa2, 0x51] {
+        module.read(address, 0, 0, 96, &mut diag).unwrap();
+        assert_eq!(diag, [96 ^ 0xa5, 97 ^ 0xa5]);
+    }
+    // No request straddles the page boundary.
+    assert!(fake
+        .0
+        .borrow()
+        .mcia
+        .iter()
+        .all(|m| m.4 >= 128 || m.4 + m.5 <= 128));
+}
+
+#[test]
+fn rejects_addresses_the_module_does_not_have() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    let mut read = |slave, page, offset, len: usize| {
+        failure(module.read(slave, page, 0, offset, &mut vec![0; len]))
+    };
+    assert_eq!(read(0x48, 0, 0, 1), (ErrorKind::Unsupported, false));
+    assert_eq!(read(0x50, 1, 0, 1), (ErrorKind::Unsupported, false));
+    assert_eq!(read(0x50, 0, 120, 9), (ErrorKind::Invalid, false));
+    assert_eq!(read(0x50, 1, 250, 7), (ErrorKind::Invalid, false));
+    assert!(fake.0.borrow().mcia.is_empty());
+}
+
+#[test]
+fn writes_exactly_the_bytes_given() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    module.write(0x50, 0, 0, 26, &[0x40]).unwrap();
+    module.write(0x50, 0x20, 1, 254, &[1, 2]).unwrap();
+    let mut around = [0; 3];
+    module.read(0x50, 0, 0, 25, &mut around).unwrap();
+    assert_eq!(around, [25 ^ 0x5a, 0x40, 27 ^ 0x5a]);
+    let fake = fake.0.borrow();
+    assert_eq!(fake.mcia[0], (2, 0x50, 0, 0, 26, 1));
+    assert_eq!(fake.mcia[1], (2, 0x50, 0x20, 1, 254, 2));
+    assert_eq!(fake.memory[&(0x50, 0x20, 1, 253)], 253u8.wrapping_mul(3));
+}
+
+#[test]
+fn refuses_page_selection_and_read_only_writes_before_any_request() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    let denied = (ErrorKind::PermissionDenied, false);
+    assert_eq!(failure(module.write(0x50, 0, 0, 126, &[0])), denied);
+    assert_eq!(failure(module.write(0x50, 0, 0, 127, &[0])), denied);
+    assert_eq!(failure(module.write(0x50, 0, 0, 122, &[0; 5])), denied);
+    assert_eq!(failure(module.write(0xa2, 0, 0, 127, &[0])), denied);
+    module.read_only = true;
+    assert_eq!(failure(module.write(0x50, 0, 0, 26, &[0])), denied);
+    assert!(fake.0.borrow().mcia.is_empty());
+
+    module.read_only = false;
+    module.write(0x50, 0, 0, 122, &[0; 4]).unwrap();
+    module.write(0xa2, 0, 0, 126, &[0]).unwrap();
+}
+
+#[test]
+fn module_statuses_name_the_condition_and_whether_a_write_may_have_landed() {
+    for (status, kind, uncertain) in [
+        (1, ErrorKind::Nack, true),
+        (2, ErrorKind::Unsupported, false),
+        (3, ErrorKind::Disconnected, false),
+        (9, ErrorKind::Nack, true),
+        (16, ErrorKind::PermissionDenied, false),
+        (77, ErrorKind::Io, true),
+    ] {
+        let fake = Shared::new().set(|f| f.mcia_status = status);
+        let mut module = fake.module();
+        assert_eq!(
+            failure(module.write(0x50, 0, 0, 26, &[0])),
+            (kind, uncertain)
+        );
+        assert_eq!(failure(module.probe()), (kind, false));
+        assert_eq!(fake.semaphore(), 0);
+    }
+}
+
+#[test]
+fn rejected_operations_did_not_write_but_internal_failures_may_have() {
+    for (status, kind, uncertain) in [
+        (1, ErrorKind::Busy, false),
+        (7, ErrorKind::Io, false),
+        (0x70, ErrorKind::Io, true),
+    ] {
+        let fake = Shared::new().set(|f| f.operation_status = status);
+        let result = fake.module().write(0x50, 0, 0, 26, &[0]);
+        assert_eq!(failure(result), (kind, uncertain));
+    }
+}
+
+#[test]
+fn a_partly_written_transfer_is_uncertain_and_says_how_far_it_got() {
+    let fake = Shared::new().set(|f| f.mcia_limit = 1);
+    let err = fake
+        .module()
+        .write(0x50, 0x20, 1, 128, &[7; 100])
+        .unwrap_err();
+    let inner = classify::transport_failure(&err).unwrap();
+    assert!(inner.write_may_have_applied && !inner.is_retryable());
+    assert!(inner.detail.contains("first 48 of 100"), "{}", inner.detail);
+    assert_eq!(fake.0.borrow().mcia.len(), 2, "no chunk is replayed");
+}
+
+#[test]
+fn a_failed_read_leaves_the_buffer_alone() {
+    let fake = Shared::new().set(|f| f.mcia_limit = 1);
+    let mut page = [0xee; 128];
+    assert!(fake.module().read(0x50, 0x20, 1, 128, &mut page).is_err());
+    assert_eq!(page, [0xee; 128]);
+}
+
+#[test]
+fn waits_for_another_owner_and_never_clears_its_ticket() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    fake.clone().set(|f| {
+        f.semaphore = 0x1234;
+        f.foreign_release = Some(5);
+    });
+    module.probe().unwrap();
+    assert_eq!(fake.semaphore(), 0);
+
+    fake.clone().set(|f| f.semaphore = 0x1234);
+    let err = module.write(0x50, 0, 0, 26, &[0]).unwrap_err();
+    assert_eq!(
+        classify::transport_failure(&err).unwrap().kind,
+        ErrorKind::Busy
+    );
+    assert!(classify::is_retryable(&err));
+    assert!(err.to_string().contains("0x00001234"), "{err}");
+    assert_eq!(fake.semaphore(), 0x1234);
+}
+
+#[test]
+fn losing_the_race_for_the_mailbox_waits_instead_of_using_it() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    fake.clone().set(|f| f.foreign_first = Some(0x1234));
+    assert_eq!(
+        failure(module.write(0x50, 0, 0, 26, &[0])),
+        (ErrorKind::Busy, false)
+    );
+    assert!(fake.0.borrow().mcia.is_empty());
+    assert_eq!(fake.semaphore(), 0x1234);
+}
+
+#[test]
+fn a_mailbox_without_our_reply_is_a_protocol_error() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    fake.clone().set(|f| f.no_reply = true);
+    assert_eq!(failure(module.probe()), (ErrorKind::Protocol, false));
+    assert_eq!(
+        failure(module.write(0x50, 0, 0, 26, &[0])),
+        (ErrorKind::Protocol, true)
+    );
+}
+
+#[test]
+fn a_late_completion_releases_the_mailbox_but_leaves_the_write_uncertain() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    fake.clone()
+        .set(|f| f.engine = Engine::Slow(Duration::from_millis(40)));
+    assert_eq!(
+        failure(module.write(0x50, 0, 0, 26, &[0])),
+        (ErrorKind::Timeout, true)
+    );
+    assert_eq!(fake.semaphore(), 0);
+    assert!(!fake.0.borrow().released_while_busy);
+    assert_eq!(failure(module.probe()), (ErrorKind::Timeout, false));
+
+    fake.clone().set(|f| f.engine = Engine::Immediate);
+    module.probe().unwrap();
+}
+
+#[test]
+fn a_mailbox_that_cannot_be_shown_idle_stays_locked() {
+    for (engine, kind) in [
+        (Engine::Wedged, ErrorKind::Timeout),
+        (Engine::Unreadable, ErrorKind::Io),
+    ] {
+        let fake = Shared::new();
+        let mut module = fake.module();
+        fake.clone().set(|f| f.engine = engine);
+        assert_eq!(failure(module.write(0x50, 0, 0, 26, &[0])), (kind, true));
+        assert_eq!(fake.semaphore(), module.asic.ticket);
+        assert!(!fake.0.borrow().released_while_busy);
+    }
+}
+
+#[test]
+fn a_mailbox_already_executing_is_left_alone_until_idle() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    fake.clone().set(|f| {
+        f.control |= BUSY;
+        f.done_at = Some(Instant::now() + Duration::from_millis(10));
+    });
+    // Nothing was submitted, so a refused write is certain not to have happened.
+    assert_eq!(
+        failure(module.write(0x50, 0, 0, 26, &[0])),
+        (ErrorKind::Busy, false)
+    );
+    assert!(fake.0.borrow().mcia.is_empty());
+    assert_eq!(fake.semaphore(), 0);
+    assert!(!fake.0.borrow().released_while_busy);
+    module.probe().unwrap();
+}
+
+#[test]
+fn signals_are_blocked_only_while_the_mailbox_is_held() {
+    fn blocked() -> bool {
+        // SAFETY: a null new set only queries; the set is valid for writes and queries.
+        unsafe {
+            let mut set = std::mem::zeroed();
+            libc::pthread_sigmask(libc::SIG_BLOCK, std::ptr::null(), &mut set);
+            libc::sigismember(&set, libc::SIGINT) == 1
+        }
+    }
+    let fake = Shared::new();
+    let mut asic = fake.asic().unwrap();
+    assert!(!blocked());
+    let held = Held::acquire(&mut asic).unwrap();
+    assert!(blocked());
+    drop(held);
+    assert!(!blocked());
+}
+
+#[test]
+fn tickets_differ_between_handles_and_from_process_ids() {
+    let (a, b) = (new_ticket(), new_ticket());
+    assert_ne!(a, b);
+    assert!(a > 1 << 22 && b > 1 << 22);
+}
+
+#[test]
+fn chooses_the_device_only_when_there_is_one() {
+    let dir = std::env::temp_dir().join(format!("openxcvr-mst-{}", std::process::id()));
+    let auto = || node_path(None, &dir);
+    assert_eq!(kind(auto()), ErrorKind::Disconnected);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("mt53120_pci_cr0"), b"").unwrap();
+    assert_eq!(kind(auto()), ErrorKind::Disconnected);
+    let only = dir.join("mt53120_pciconf0");
+    fs::write(&only, b"").unwrap();
+    assert_eq!(auto().unwrap(), only);
+    fs::write(dir.join("mt4125_pciconf1"), b"").unwrap();
+    let several = auto().unwrap_err();
+    assert_eq!(several.kind, ErrorKind::Invalid);
+    assert!(several.detail.contains("mt4125_pciconf1, "), "{several}");
+
+    let named = |name: &str| node_path(Some(&dir.join(name)), &dir);
+    assert_eq!(named("mt53120_pciconf0").unwrap(), only);
+    assert_eq!(kind(named("mt53120_pci_cr0")), ErrorKind::PermissionDenied);
+    assert_eq!(kind(named("null")), ErrorKind::Invalid);
+    let elsewhere = node_path(Some(Path::new("/tmp/mt53120_pciconf0")), &dir);
+    assert_eq!(kind(elsewhere), ErrorKind::Invalid);
+    // The right name on something that is not a device goes no further.
+    assert_eq!(kind(Node::open(&only)), ErrorKind::Invalid);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn module_locks_exclude_the_same_byte_only() {
+    let _guard = crate::test_guard();
+    let path = std::env::temp_dir().join(format!("openxcvr-mst-lock-{}", std::process::id()));
+    fs::write(&path, b"").unwrap();
+    let open = || File::options().read(true).write(true).open(&path).unwrap();
+    let lock = |file: &File, byte| crate::ofd_lock::try_lock_fd_byte(file.as_fd(), byte);
+    let (first, second) = (open(), open());
+    lock(&first, 0).unwrap();
+    assert_eq!(kind(lock(&second, 0)), ErrorKind::Busy);
+    lock(&second, 1).unwrap();
+    drop(first);
+    lock(&second, 0).unwrap();
+    fs::remove_file(&path).unwrap();
+}
