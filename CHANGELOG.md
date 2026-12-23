@@ -71,6 +71,9 @@ the public Git history are recorded in the initial public snapshot
   NVIDIA's libraries. Only one OpenXCVR process may hold a module open for
   writing; the switch firmware and NVIDIA's own tools are not held off. In C:
   `openxcvr_unified_open_mst`, `_open_mst_transport` and `_read_mst_switch`.
+  OpenXCVR processes take turns at the mailbox through an `flock` of the
+  device node, and one of them clears a semaphore ticket that a killed
+  OpenXCVR process left behind. Another tool's ticket is never cleared.
 - `xcvr::apply_control`, `apply_application_select` and `run_cdb` carry out
   one plan on a caller's transport when called, never repeat a write, and
   report what the module then showed. A control whose registers do not hold

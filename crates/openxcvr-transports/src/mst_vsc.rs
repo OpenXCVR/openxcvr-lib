@@ -25,11 +25,18 @@
 //!
 //! NVIDIA's tools share the mailbox through a hardware semaphore. The ASIC keeps the first
 //! ticket written while the semaphore is free and ignores every other write until it is
-//! cleared. This transport never clears another owner's ticket. It holds its own for one
+//! cleared. This transport never clears another tool's ticket. It holds its own for one
 //! request, with signals blocked on the calling thread so an interrupt cannot strand it, and
 //! clears it only once the ASIC reports the mailbox idle. If the ASIC never does, the ticket
 //! stays: releasing a mailbox that is still executing could corrupt the next owner's request.
-//! A process with other threads must not exit while one of them is in a call here.
+//! A process with other threads should not exit while one of them is in a call here.
+//!
+//! OpenXCVR processes first take turns on an `flock` of the device node. That keeps the
+//! waiting ones from polling the ASIC, which slows the owner down, and the kernel drops the
+//! lock however its owner ends. So the holder of the lock that finds an OpenXCVR ticket on
+//! an idle mailbox, unchanged for the whole waiting time, knows that its owner was killed,
+//! and clears it. That holds for processes that open the same device node; one that reaches
+//! the ASIC through a node of its own, as a container might, does not take part.
 //!
 //! # Writes and errors
 //!
@@ -69,6 +76,9 @@ pub const MCIA_MAX: usize = 48;
 
 /// SFF-8472 `A2h` in 7-bit form, as accepted by [`crate::eeprom_file`].
 const I2C_ADDR_DIAG_7BIT: u8 = 0x51;
+
+/// Marks a semaphore ticket as OpenXCVR's. NVIDIA's tools use the bare process ID.
+const OPENXCVR_TICKET: u32 = 1 << 30;
 
 const VENDOR_NVIDIA: u32 = 0x15b3;
 
@@ -193,8 +203,7 @@ impl MstModule {
         let asic = Asic::open(Node::open(&device)?, TIMING)?;
         let module = Module::open(asic, target, read_only)?;
         if !read_only {
-            let byte = u32::from(module.slot) << 8 | u32::from(module.module);
-            crate::ofd_lock::try_lock_fd_byte(module.asic.io.0.as_fd(), byte)?;
+            module.asic.io.lock_module(module.slot, module.module)?;
         }
         Ok(Self(module))
     }
@@ -237,6 +246,11 @@ impl Transport for MstModule {
 /// 32-bit words.
 trait MstIoctl {
     fn ioctl(&mut self, request: u32, arg: &mut [u32]) -> io::Result<()>;
+
+    /// Take the device's turn between OpenXCVR processes. False while another has it.
+    fn try_lock(&mut self) -> io::Result<bool>;
+
+    fn unlock(&mut self);
 }
 
 #[derive(Debug)]
@@ -263,6 +277,18 @@ impl Node {
         }
         Ok(Self(file))
     }
+
+    /// Keep other writing OpenXCVR processes off one module until this node is closed.
+    fn lock_module(&self, slot: u8, module: u8) -> Result<()> {
+        let byte = u32::from(slot) << 8 | u32::from(module);
+        crate::ofd_lock::try_lock_fd_byte(self.0.as_fd(), byte).map_err(|e| match e.kind {
+            ErrorKind::Busy => Error::new(
+                ErrorKind::Busy,
+                "another OpenXCVR process is changing or querying this module; try again",
+            ),
+            _ => e,
+        })
+    }
 }
 
 impl MstIoctl for Node {
@@ -273,6 +299,23 @@ impl MstIoctl for Node {
             return Err(io::Error::last_os_error());
         }
         Ok(())
+    }
+
+    fn try_lock(&mut self) -> io::Result<bool> {
+        // SAFETY: the descriptor is owned.
+        if unsafe { libc::flock(self.0.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+            return Ok(true);
+        }
+        match io::Error::last_os_error() {
+            e if e.kind() == io::ErrorKind::WouldBlock => Ok(false),
+            e if e.kind() == io::ErrorKind::Interrupted => Ok(false),
+            e => Err(e),
+        }
+    }
+
+    fn unlock(&mut self) {
+        // SAFETY: the descriptor is owned. Unlocking a held lock cannot fail.
+        unsafe { libc::flock(self.0.as_raw_fd(), libc::LOCK_UN) };
     }
 }
 
@@ -312,6 +355,9 @@ const PARAMS_VENDOR: usize = 6;
 
 #[derive(Debug, Clone, Copy)]
 struct Timing {
+    /// How long to wait for a turn while other OpenXCVR processes use the mailbox. Longer
+    /// than one of them may hold it, which is `completion` and `drain`.
+    turn: Duration,
     /// How long to wait for another owner to release the mailbox.
     semaphore: Duration,
     /// How long one request may take.
@@ -322,6 +368,7 @@ struct Timing {
 }
 
 const TIMING: Timing = Timing {
+    turn: Duration::from_secs(10),
     semaphore: Duration::from_secs(1),
     completion: Duration::from_secs(2),
     drain: Duration::from_secs(3),
@@ -489,11 +536,13 @@ impl<I: MstIoctl> Asic<I> {
     fn wait_idle(&mut self) -> Result<u32> {
         let start = Instant::now();
         loop {
+            // Taken before the look, so that a stall of this process is not the ASIC's.
+            let late = start.elapsed() >= self.timing.completion;
             let control = self.read4(AS_ICMD, CONTROL)?;
             if control & BUSY == 0 {
                 return Ok(control);
             }
-            if start.elapsed() >= self.timing.completion {
+            if late {
                 return Err(Error::new(
                     ErrorKind::Timeout,
                     "the ASIC did not complete the register request in time",
@@ -510,37 +559,77 @@ impl<I: MstIoctl> Asic<I> {
         }
     }
 
+    /// The cage label and module position of a local port, if it has both.
+    fn port(&mut self, port: u16) -> Result<Option<(u16, (u8, u8))>> {
+        let port_word = (u32::from(port) & 0xff) << 16 | (u32::from(port) >> 8 & 3) << 12;
+        let mut pllp = [0u8; 24];
+        put_u32(&mut pllp, 0, port_word);
+        // The ASIC rejects a local port that is not in use.
+        if self.access(PLLP, Method::Get, &mut pllp)? != 0 {
+            return Ok(None);
+        }
+        let label = (get_u32(&pllp, 0) & 0x3ff) as u16;
+        if label == 0 {
+            return Ok(None);
+        }
+        let mut pmlp = [0u8; 64];
+        put_u32(&mut pmlp, 0, port_word);
+        self.get(PMLP, &mut pmlp)?;
+        if get_u32(&pmlp, 0) & 0xff == 0 {
+            return Ok(None);
+        }
+        let lane = get_u32(&pmlp, 4);
+        Ok(Some((label, ((lane >> 8 & 0xf) as u8, lane as u8))))
+    }
+
     /// The faceplate map. Split ports share a cage and must agree about its module.
     fn cage_map(&mut self) -> Result<BTreeMap<u16, (u8, u8)>> {
         let mut map = BTreeMap::new();
         for port in 1..=LAST_LOCAL_PORT {
-            let port_word = (u32::from(port) & 0xff) << 16 | (u32::from(port) >> 8 & 3) << 12;
-            let mut pllp = [0u8; 24];
-            put_u32(&mut pllp, 0, port_word);
-            // The ASIC rejects a local port that is not in use.
-            if self.access(PLLP, Method::Get, &mut pllp)? != 0 {
+            let Some((label, position)) = self.port(port)? else {
                 continue;
-            }
-            let label = (get_u32(&pllp, 0) & 0x3ff) as u16;
-            if label == 0 {
-                continue;
-            }
-            let mut pmlp = [0u8; 64];
-            put_u32(&mut pmlp, 0, port_word);
-            self.get(PMLP, &mut pmlp)?;
-            if get_u32(&pmlp, 0) & 0xff == 0 {
-                continue;
-            }
-            let lane = get_u32(&pmlp, 4);
-            let position = ((lane >> 8 & 0xf) as u8, lane as u8);
+            };
             if *map.entry(label).or_insert(position) != position {
-                return Err(Error::new(
-                    ErrorKind::Protocol,
-                    format!("the ASIC maps cage {label} to more than one module"),
-                ));
+                return Err(ambiguous(label));
             }
         }
         Ok(map)
+    }
+
+    /// The module position of one cage. A fixed switch labels each cage once, so the search
+    /// ends at the first port with the label. Line cards can repeat a label, which only the
+    /// whole map shows.
+    fn find_cage(&mut self, cage: u16) -> Result<Option<(u8, u8)>> {
+        if self.module_counts(0)?.1 != 0 {
+            return Ok(self.cage_map()?.get(&cage).copied());
+        }
+        // An unsplit cage starts at every fourth port, so those come first.
+        let starts = (1..=LAST_LOCAL_PORT).filter(|port| port % 4 == 1);
+        let others = (1..=LAST_LOCAL_PORT).filter(|port| port % 4 != 1);
+        for port in starts.chain(others) {
+            let Some((_, position)) = self.port(port)?.filter(|(label, _)| *label == cage) else {
+                continue;
+            };
+            // Ports split from one cage lie within one group of eight.
+            let first = (port - 1) / 8 * 8 + 1;
+            for sibling in (first..first + 8).filter(|sibling| *sibling != port) {
+                if let Some(found) = self.port(sibling)? {
+                    if found.0 == cage && found.1 != position {
+                        return Err(ambiguous(cage));
+                    }
+                }
+            }
+            return Ok(Some(position));
+        }
+        Ok(None)
+    }
+
+    /// The modules in a slot, and the line-card slots of the switch.
+    fn module_counts(&mut self, slot: u8) -> Result<(u8, u8)> {
+        let mut mgpir = [0u8; 160];
+        put_u32(&mut mgpir, 0, u32::from(slot) << 28);
+        self.get(MGPIR, &mut mgpir)?;
+        Ok((mgpir[7], mgpir[6]))
     }
 
     fn cage_state(&mut self, slot: u8, module: u8) -> Result<(u8, u8)> {
@@ -580,16 +669,18 @@ impl<I: MstIoctl> Asic<I> {
 /// take turns here first.
 static TURN: Mutex<()> = Mutex::new(());
 
-/// The process ID, which other tools use as their ticket, plus a high bit.
 fn ticket() -> u32 {
-    1 << 30 | std::process::id()
+    OPENXCVR_TICKET | std::process::id()
 }
 
 /// Ownership of the mailbox for one request.
 struct Held<'a, I: MstIoctl> {
     asic: &'a mut Asic<I>,
-    /// Present from the first moment the ASIC may hold the ticket.
+    /// Present while this process has the turn between OpenXCVR processes, so that nothing
+    /// ends or stops it there.
     signals: Option<SignalsBlocked>,
+    /// Whether the ASIC may hold the ticket.
+    claimed: bool,
     _turn: MutexGuard<'static, ()>,
 }
 
@@ -598,21 +689,73 @@ impl<'a, I: MstIoctl> Held<'a, I> {
         let mut held = Self {
             asic,
             signals: None,
+            claimed: false,
             _turn: TURN.lock().unwrap_or_else(PoisonError::into_inner),
         };
+        held.take_turn()?;
+        held.claim()?;
+        Ok(held)
+    }
+
+    fn take_turn(&mut self) -> Result<()> {
         let start = Instant::now();
         loop {
-            let mut owner = held.asic.read4(AS_SEMAPHORE, 0)?;
-            if owner == 0 {
-                held.signals = Some(SignalsBlocked::new());
-                held.asic.write4(AS_SEMAPHORE, 0, ticket())?;
-                owner = held.asic.read4(AS_SEMAPHORE, 0)?;
-                if owner == ticket() {
-                    return Ok(held);
-                }
-                held.signals = None;
+            let late = start.elapsed() >= self.asic.timing.turn;
+            let signals = SignalsBlocked::new();
+            if self.asic.io.try_lock().map_err(|e| {
+                Error::new(
+                    map_error_kind(&e, Context::Claim),
+                    format!("locking the mst device: {e}"),
+                )
+            })? {
+                self.signals = Some(signals);
+                return Ok(());
             }
-            if start.elapsed() >= held.asic.timing.semaphore {
+            drop(signals);
+            if late {
+                return Err(Error::new(
+                    ErrorKind::Busy,
+                    "another OpenXCVR process is using the ASIC mailbox",
+                ));
+            }
+            thread::sleep(self.asic.timing.poll);
+        }
+    }
+
+    fn claim(&mut self) -> Result<()> {
+        let mut seen = 0;
+        let mut since = Instant::now();
+        let start = since;
+        let mut cleared = false;
+        loop {
+            let now = Instant::now();
+            let mut owner = self.asic.read4(AS_SEMAPHORE, 0)?;
+            if owner == 0 {
+                self.claimed = true;
+                self.asic.write4(AS_SEMAPHORE, 0, ticket())?;
+                owner = self.asic.read4(AS_SEMAPHORE, 0)?;
+                if owner == ticket() {
+                    return Ok(());
+                }
+                self.claimed = false;
+            }
+            if owner != seen {
+                (seen, since) = (owner, now);
+            }
+            // A live OpenXCVR owner would have the turn that this process has.
+            let ours = owner & OPENXCVR_TICKET != 0;
+            let limit = self.asic.timing.semaphore;
+            if ours
+                && !cleared
+                && now - since >= limit
+                && self.asic.read4(AS_ICMD, CONTROL)? & BUSY == 0
+                && self.asic.read4(AS_SEMAPHORE, 0)? == owner
+            {
+                self.asic.write4(AS_SEMAPHORE, 0, 0)?;
+                cleared = true;
+            } else if now - start < if ours { limit * 2 } else { limit } {
+                thread::sleep(self.asic.timing.poll);
+            } else {
                 return Err(Error::new(
                     ErrorKind::Busy,
                     format!(
@@ -620,7 +763,6 @@ impl<'a, I: MstIoctl> Held<'a, I> {
                     ),
                 ));
             }
-            thread::sleep(held.asic.timing.poll);
         }
     }
 
@@ -640,16 +782,20 @@ impl<'a, I: MstIoctl> Held<'a, I> {
 impl<I: MstIoctl> Drop for Held<'_, I> {
     fn drop(&mut self) {
         let start = Instant::now();
-        while self.signals.is_some()
+        while self.claimed
             && !matches!(self.release(), Ok(true))
             && start.elapsed() < self.asic.timing.drain
         {
             thread::sleep(self.asic.timing.poll);
         }
+        if self.signals.is_some() {
+            self.asic.io.unlock();
+        }
     }
 }
 
-/// Blocks signals on this thread, so one cannot end the process while it holds the mailbox.
+/// Blocks signals on this thread, so one cannot end or stop the process while it holds the
+/// mailbox.
 struct SignalsBlocked(libc::sigset_t);
 
 impl SignalsBlocked {
@@ -687,21 +833,17 @@ impl<I: MstIoctl> Module<I> {
         let absent = |message: String| Error::new(ErrorKind::Disconnected, message);
         let (slot, module) = match target {
             MstTarget::Module { slot, module } => (slot, module),
-            MstTarget::Cage(cage) => *asic
-                .cage_map()?
-                .get(&cage)
+            MstTarget::Cage(cage) => asic
+                .find_cage(cage)?
                 .ok_or_else(|| absent(format!("this switch has no cage {cage}")))?,
         };
         if slot > 0xf {
             return Err(absent(format!("this switch has no slot {slot}")));
         }
-        let mut mgpir = [0u8; 160];
-        put_u32(&mut mgpir, 0, u32::from(slot) << 28);
-        asic.get(MGPIR, &mut mgpir)?;
-        if module >= mgpir[7] {
+        let modules = asic.module_counts(slot)?.0;
+        if module >= modules {
             return Err(absent(format!(
-                "slot {slot} of this switch has {} modules, so no module {module}",
-                mgpir[7]
+                "slot {slot} of this switch has {modules} modules, so no module {module}"
             )));
         }
         if asic.cage_state(slot, module)?.0 == UNPLUGGED {
@@ -986,6 +1128,13 @@ fn detect_abi(io: &mut impl MstIoctl) -> Result<Abi> {
         ErrorKind::Unsupported,
         "the device answers neither known mst driver interface",
     ))
+}
+
+fn ambiguous(cage: u16) -> Error {
+    Error::new(
+        ErrorKind::Protocol,
+        format!("the ASIC maps cage {cage} to more than one module"),
+    )
 }
 
 fn operation_error(register: u16, status: u8) -> Error {

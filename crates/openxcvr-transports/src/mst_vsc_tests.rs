@@ -12,6 +12,7 @@ use crate::classify;
 // These run on the real clock. The limits and `LATE` stay hundreds of milliseconds
 // apart, so a busy test machine cannot reorder them.
 const FAST: Timing = Timing {
+    turn: Duration::from_millis(300),
     semaphore: Duration::from_millis(300),
     completion: Duration::from_millis(50),
     drain: Duration::from_millis(1_000),
@@ -28,6 +29,8 @@ enum Engine {
     Slow(Duration),
     /// Never finishes.
     Wedged,
+    /// Finishes at the end of a look that itself takes longer than `completion`.
+    Stalled,
     /// Accepts the request, then every config-space read fails.
     Unreadable,
 }
@@ -37,6 +40,8 @@ struct Fake {
     params: [u32; 12],
     device_id: u16,
     modules: u8,
+    /// Line-card slots; zero on a fixed switch.
+    slots: u8,
     /// Local port to (label, width, slot, module).
     ports: HashMap<u16, (u16, u8, u8, u8)>,
     /// (slot, module) to (oper_status, error_type).
@@ -49,11 +54,22 @@ struct Fake {
     operation_status: u8,
     engine: Engine,
 
+    /// Whether this process, or another one, holds the lock between OpenXCVR processes.
+    locked: bool,
+    locked_elsewhere: bool,
+    /// Register requests executed.
+    requests: usize,
     semaphore: u32,
     /// Reads of the semaphore after which a foreign owner releases it.
     foreign_release: Option<usize>,
+    /// The ticket that then takes its place.
+    foreign_next: u32,
+    /// Another OpenXCVR ticket at every look.
+    changing: bool,
     /// Another owner's ticket that reaches the hardware just ahead of the next one.
     foreign_first: Option<u32>,
+    /// The hardware ignores a clear.
+    stuck: bool,
     /// Leave the request in the mailbox instead of a reply.
     no_reply: bool,
     /// What the driver returns for a request it does not know.
@@ -66,6 +82,8 @@ struct Fake {
     /// `MCIA` requests seen: (method, device, page, bank, offset, size).
     mcia: Vec<(u8, u8, u8, u8, u8, u8)>,
     released_while_busy: bool,
+    /// Another owner's ticket was cleared.
+    took_over: bool,
     /// The next register access of this kind fails once.
     fail_once: Option<Access>,
 }
@@ -100,6 +118,7 @@ impl Shared {
             params,
             device_id: 0xcf80,
             modules: 65,
+            slots: 0,
             ports,
             states: [((0, 0), (3, 7)), ((0, 1), (1, 0)), ((0, 64), (2, 0))].into(),
             memory,
@@ -107,9 +126,15 @@ impl Shared {
             mcia_limit: usize::MAX,
             operation_status: 0,
             engine: Engine::Immediate,
+            locked: false,
+            locked_elsewhere: false,
+            requests: 0,
             semaphore: 0,
             foreign_release: None,
+            foreign_next: 0,
+            changing: false,
             foreign_first: None,
+            stuck: false,
             no_reply: false,
             unknown_errno: libc::EINVAL,
             control: 0,
@@ -118,6 +143,7 @@ impl Shared {
             idle_after: None,
             mcia: Vec::new(),
             released_while_busy: false,
+            took_over: false,
             fail_once: None,
         })))
     }
@@ -148,6 +174,18 @@ impl MstIoctl for Shared {
     fn ioctl(&mut self, request: u32, arg: &mut [u32]) -> io::Result<()> {
         self.0.borrow_mut().ioctl(request, arg)
     }
+
+    fn try_lock(&mut self) -> io::Result<bool> {
+        let mut fake = self.0.borrow_mut();
+        assert!(!fake.locked, "locked twice");
+        assert!(signals_blocked(), "a stop signal here would keep the lock");
+        fake.locked = !fake.locked_elsewhere;
+        Ok(fake.locked)
+    }
+
+    fn unlock(&mut self) {
+        self.0.borrow_mut().locked = false;
+    }
 }
 
 impl Fake {
@@ -165,6 +203,7 @@ impl Fake {
             assert_eq!((arg[0], arg[1]), (AS_ICMD, MAILBOX));
             assert_ne!(self.semaphore, 0, "mailbox touched without the semaphore");
             assert!(TURN.try_lock().is_err(), "mailbox touched out of turn");
+            assert!(self.locked, "mailbox touched without the host lock");
             assert_eq!(self.control & BUSY, 0, "mailbox touched while executing");
             let length = arg[2] as usize;
             assert!(length <= 256 && length % 4 == 0);
@@ -193,6 +232,12 @@ impl Fake {
                 if self.engine == Engine::Unreadable && self.control & BUSY != 0 {
                     return Err(io::Error::from_raw_os_error(libc::EIO));
                 }
+                if self.engine == Engine::Stalled && self.control & BUSY != 0 {
+                    std::thread::sleep(FAST.completion * 2);
+                    let seen = self.control;
+                    self.control &= !BUSY;
+                    return Ok(seen);
+                }
                 if self.done_at.is_some_and(|at| Instant::now() >= at) {
                     self.done_at = None;
                     self.control &= !BUSY;
@@ -211,9 +256,12 @@ impl Fake {
                 if self.semaphore != 0 && self.fails(Access::CheckClaim) {
                     return Err(io::Error::from_raw_os_error(libc::EIO));
                 }
+                if self.changing {
+                    self.semaphore = OPENXCVR_TICKET | (self.semaphore + 1) & 0xffff;
+                }
                 match &mut self.foreign_release {
                     Some(0) => {
-                        self.semaphore = 0;
+                        self.semaphore = std::mem::take(&mut self.foreign_next);
                         self.foreign_release = None;
                     }
                     Some(left) => *left -= 1,
@@ -238,8 +286,10 @@ impl Fake {
             (AS_SEMAPHORE, 0) if value == 0 && self.fails(Access::Release) => {
                 return Err(io::Error::from_raw_os_error(libc::EIO));
             }
+            (AS_SEMAPHORE, 0) if value == 0 && self.stuck => {}
             (AS_SEMAPHORE, 0) if value == 0 => {
                 self.released_while_busy |= self.control & BUSY != 0;
+                self.took_over |= self.semaphore != ticket();
                 self.semaphore = 0;
             }
             // The hardware keeps the first ticket.
@@ -257,7 +307,7 @@ impl Fake {
                     match self.engine {
                         Engine::Immediate => self.control &= !BUSY,
                         Engine::Slow(time) => self.done_at = Some(Instant::now() + time),
-                        Engine::Wedged | Engine::Unreadable => {}
+                        Engine::Wedged | Engine::Unreadable | Engine::Stalled => {}
                     }
                 }
             }
@@ -267,6 +317,7 @@ impl Fake {
     }
 
     fn execute(&mut self) {
+        self.requests += 1;
         assert_eq!(get_u32(&self.mailbox, 0), 0x0804_0000);
         let operation = get_u32(&self.mailbox, 4);
         assert_eq!(operation & 0xff, 1);
@@ -292,7 +343,10 @@ impl Fake {
                     p[at..at + 2].copy_from_slice(&value.to_be_bytes());
                 }
             }
-            (MGPIR, 160) => p[7] = self.modules,
+            (MGPIR, 160) => {
+                p[6] = self.slots;
+                p[7] = self.modules;
+            }
             (PLLP, 24) => match self.ports.get(&port) {
                 Some((label, ..)) => p[2..4].copy_from_slice(&label.to_be_bytes()),
                 None => return 7,
@@ -350,6 +404,15 @@ impl Fake {
             }
         }
         0
+    }
+}
+
+fn signals_blocked() -> bool {
+    // SAFETY: a null new set only queries; the set is valid for writes and queries.
+    unsafe {
+        let mut set = std::mem::zeroed();
+        libc::pthread_sigmask(libc::SIG_BLOCK, std::ptr::null(), &mut set);
+        libc::sigismember(&set, libc::SIGINT) == 1 && libc::sigismember(&set, libc::SIGTSTP) == 1
     }
 }
 
@@ -420,10 +483,35 @@ fn describes_every_cage_with_its_state() {
 
 #[test]
 fn refuses_split_ports_that_disagree_about_their_module() {
+    // Line cards can repeat a label anywhere, so a switch that takes them is searched
+    // completely.
+    for (slots, port, position) in [(0, 248, (0, 5)), (8, 257, (1, 0))] {
+        let fake = Shared::new().set(|f| {
+            f.slots = slots;
+            f.ports.insert(port, (1, 1, position.0, position.1));
+        });
+        assert_eq!(kind(fake.open(MstTarget::Cage(1))), ErrorKind::Protocol);
+        assert_eq!(
+            kind(fake.asic().unwrap().describe("/dev/mst/x".into())),
+            ErrorKind::Protocol
+        );
+    }
+}
+
+#[test]
+fn opening_a_cage_of_a_fixed_switch_stops_searching_at_its_port() {
+    // Cage 1 is on local port 241, which is the 61st port of a cage's first lanes.
+    let fake = Shared::new();
+    fake.module();
+    let requests = fake.0.borrow().requests;
+    assert!(requests <= 90, "{requests} requests to open one cage");
+
+    // A cage on a port that no unsplit cage starts at is still found.
     let fake = Shared::new().set(|f| {
-        f.ports.insert(248, (1, 1, 0, 5));
+        f.ports.insert(444, (7, 1, 0, 1));
     });
-    assert_eq!(kind(fake.open(MstTarget::Cage(1))), ErrorKind::Protocol);
+    let module = fake.open(MstTarget::Cage(7)).unwrap();
+    assert_eq!((module.slot, module.module), (0, 1));
 }
 
 #[test]
@@ -609,6 +697,7 @@ fn waits_for_another_owner_and_never_clears_its_ticket() {
 
     fake.clone().set(|f| f.semaphore = 0x1234);
     let err = module.write(0x50, 0, 0, 26, &[0]).unwrap_err();
+    assert!(!signals_blocked());
     assert_eq!(
         classify::transport_failure(&err).unwrap().kind,
         ErrorKind::Busy
@@ -616,6 +705,87 @@ fn waits_for_another_owner_and_never_clears_its_ticket() {
     assert!(classify::is_retryable(&err));
     assert!(err.to_string().contains("0x00001234"), "{err}");
     assert_eq!(fake.semaphore(), 0x1234);
+}
+
+#[test]
+fn waits_for_other_openxcvr_processes_before_touching_the_asic() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    let before = fake.0.borrow().requests;
+    fake.clone().set(|f| f.locked_elsewhere = true);
+    assert_eq!(
+        failure(module.write(0x50, 0, 0, 26, &[0])),
+        (ErrorKind::Busy, false)
+    );
+    assert_eq!(fake.0.borrow().requests, before);
+    assert_eq!(fake.semaphore(), 0);
+
+    fake.clone().set(|f| f.locked_elsewhere = false);
+    module.probe().unwrap();
+    assert!(!fake.0.borrow().locked);
+}
+
+#[test]
+fn a_ticket_left_by_a_killed_openxcvr_process_is_cleared() {
+    let dead = OPENXCVR_TICKET | 0x1234;
+    let fake = Shared::new();
+    let mut module = fake.module();
+    fake.clone().set(|f| f.semaphore = dead);
+    module.probe().unwrap();
+    assert_eq!(fake.semaphore(), 0);
+
+    // Killed after submitting: the request finishes, then the mailbox is free.
+    fake.clone().set(|f| {
+        f.semaphore = dead;
+        f.control |= BUSY;
+        f.idle_after = Some(0);
+    });
+    module.probe().unwrap();
+    assert_eq!(fake.semaphore(), 0);
+    assert!(!fake.0.borrow().released_while_busy);
+
+    // Its owner died only after this process had begun to wait for another tool.
+    fake.clone().set(|f| {
+        f.semaphore = 0x1234;
+        f.foreign_release = Some(20);
+        f.foreign_next = dead;
+    });
+    module.probe().unwrap();
+    assert_eq!(fake.semaphore(), 0);
+
+    // One that cannot be cleared is reported, not cleared for ever.
+    fake.clone().set(|f| {
+        f.semaphore = dead;
+        f.stuck = true;
+    });
+    assert_eq!(failure(module.probe()), (ErrorKind::Busy, false));
+    fake.clone().set(|f| f.stuck = false);
+
+    // While its request is still executing, the ticket stays.
+    fake.clone().set(|f| {
+        f.semaphore = dead;
+        f.control |= BUSY;
+    });
+    assert_eq!(failure(module.probe()), (ErrorKind::Busy, false));
+    assert_eq!(fake.semaphore(), dead);
+}
+
+#[test]
+fn a_live_ticket_is_not_taken_for_a_dead_one() {
+    // An OpenXCVR ticket that goes away by itself is waited for, not cleared.
+    let fake = Shared::new();
+    let mut module = fake.module();
+    fake.clone().set(|f| {
+        f.semaphore = OPENXCVR_TICKET | 0x1234;
+        f.foreign_release = Some(5);
+    });
+    module.probe().unwrap();
+    assert!(!fake.0.borrow().took_over);
+
+    // Nor are owners that keep changing, and waiting for them ends.
+    fake.clone().set(|f| f.changing = true);
+    assert_eq!(failure(module.probe()), (ErrorKind::Busy, false));
+    assert!(!fake.0.borrow().took_over);
 }
 
 #[test]
@@ -661,6 +831,14 @@ fn a_late_completion_releases_the_mailbox_but_leaves_the_write_uncertain() {
 }
 
 #[test]
+fn a_stall_of_this_process_is_not_a_timeout_of_the_asic() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    fake.clone().set(|f| f.engine = Engine::Stalled);
+    module.write(0x50, 0, 0, 26, &[0]).unwrap();
+}
+
+#[test]
 fn a_mailbox_that_cannot_be_shown_idle_stays_locked() {
     for (engine, kind) in [
         (Engine::Wedged, ErrorKind::Timeout),
@@ -696,21 +874,13 @@ fn a_mailbox_already_executing_is_left_alone_until_idle() {
 
 #[test]
 fn signals_are_blocked_only_while_the_mailbox_is_held() {
-    fn blocked() -> bool {
-        // SAFETY: a null new set only queries; the set is valid for writes and queries.
-        unsafe {
-            let mut set = std::mem::zeroed();
-            libc::pthread_sigmask(libc::SIG_BLOCK, std::ptr::null(), &mut set);
-            libc::sigismember(&set, libc::SIGINT) == 1
-        }
-    }
     let fake = Shared::new();
     let mut asic = fake.asic().unwrap();
-    assert!(!blocked());
+    assert!(!signals_blocked());
     let held = Held::acquire(&mut asic).unwrap();
-    assert!(blocked());
+    assert!(signals_blocked());
     drop(held);
-    assert!(!blocked());
+    assert!(!signals_blocked());
 }
 
 #[test]
@@ -754,17 +924,35 @@ fn chooses_the_device_only_when_there_is_one() {
 }
 
 #[test]
-fn module_locks_exclude_the_same_byte_only() {
+fn the_host_lock_excludes_other_opens_and_ends_with_its_owner() {
+    let path = std::env::temp_dir().join(format!("openxcvr-mst-host-{}", std::process::id()));
+    fs::write(&path, b"").unwrap();
+    let open = || Node(File::options().read(true).write(true).open(&path).unwrap());
+    let (mut first, mut second) = (open(), open());
+    assert!(first.try_lock().unwrap());
+    assert!(!second.try_lock().unwrap());
+    first.unlock();
+    assert!(second.try_lock().unwrap());
+    assert!(!first.try_lock().unwrap());
+    drop(second);
+    assert!(first.try_lock().unwrap());
+    fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn module_locks_exclude_the_same_module_only() {
     let _guard = crate::test_guard();
     let path = std::env::temp_dir().join(format!("openxcvr-mst-lock-{}", std::process::id()));
     fs::write(&path, b"").unwrap();
-    let open = || File::options().read(true).write(true).open(&path).unwrap();
-    let lock = |file: &File, byte| crate::ofd_lock::try_lock_fd_byte(file.as_fd(), byte);
+    let open = || Node(File::options().read(true).write(true).open(&path).unwrap());
     let (first, second) = (open(), open());
-    lock(&first, 0).unwrap();
-    assert_eq!(kind(lock(&second, 0)), ErrorKind::Busy);
-    lock(&second, 1).unwrap();
+    first.lock_module(0, 1).unwrap();
+    let busy = second.lock_module(0, 1).unwrap_err();
+    assert_eq!(busy.kind, ErrorKind::Busy);
+    assert!(busy.detail.contains("another OpenXCVR process"), "{busy}");
+    second.lock_module(1, 1).unwrap();
+    second.lock_module(0, 2).unwrap();
     drop(first);
-    lock(&second, 0).unwrap();
+    second.lock_module(0, 1).unwrap();
     fs::remove_file(&path).unwrap();
 }
