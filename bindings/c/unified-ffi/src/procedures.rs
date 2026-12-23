@@ -7,9 +7,9 @@ use xcvr::{
     StepAction, StepOutcome,
 };
 
-pub struct openxcvr_unified_procedure(Procedure);
+pub struct openxcvr_unified_procedure(pub(super) Procedure);
 
-enum Procedure {
+pub(super) enum Procedure {
     Firmware(FirmwareUpdateStepper),
     Application(ApplicationSelectStepper),
     Diagnostics(DiagnosticsStepper),
@@ -21,7 +21,7 @@ fn own(value: Procedure) -> *mut openxcvr_unified_procedure {
 
 // All three begin functions consume their inputs during planning; no slice or
 // handle is retained by the resulting owner.
-unsafe fn span<'a, T>(data: *const T, len: usize) -> Result<&'a [T]> {
+pub(super) unsafe fn span<'a, T>(data: *const T, len: usize) -> Result<&'a [T]> {
     if len == 0 {
         return Ok(&[]);
     }

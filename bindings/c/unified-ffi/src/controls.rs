@@ -10,7 +10,7 @@ use openxcvr::{
 
 pub struct openxcvr_unified_control_plan {
     concept: Concept,
-    value: core::ControlPlan,
+    pub(super) value: core::ControlPlan,
 }
 
 fn request(c: i32, lane: u16, on: bool) -> Result<core::ControlRequest<'static>> {
@@ -35,7 +35,7 @@ fn own(concept: Concept, value: core::ControlPlan) -> *mut openxcvr_unified_cont
     Box::into_raw(Box::new(openxcvr_unified_control_plan { concept, value }))
 }
 
-fn parse_control_bool(on: u8) -> Result<bool> {
+pub(super) fn parse_control_bool(on: u8) -> Result<bool> {
     match on {
         0 => Ok(false),
         1 => Ok(true),

@@ -13,6 +13,7 @@ program. See [concepts](concepts.md) for the shared rules and the
 | `open_bytes` | Bytes you already have: `Bytes::Flat` for a contiguous image, or `Bytes::Pages` for labeled slices. |
 | `open_eeprom` | A live Linux kernel driver's `eeprom` file. The flat map exposes bank 0 only. |
 | `open_sx_core` | A live cage on an NVIDIA Spectrum switch, by zero-based module number, through the `sx_core` driver. Bank 0 only. Rust only. |
+| `open_mst` | A live cage on an NVIDIA Spectrum switch, by faceplate number or slot and module, through the switch ASIC's register mailbox on `/dev/mst/*_pciconf*`. Reaches banked pages. Rust and C. |
 | `open_i2c` | A live Linux i2c-dev adapter by bus number or device path. |
 | `open_kmod` | A live OpenXCVR kernel module port number on Linux. |
 | `open_transport` | A transport you supply. In Rust it implements `Transport`. |
@@ -29,8 +30,8 @@ in a complete two-byte header contradicts the layout, the open returns
 is different: supply only the bytes you have, without zero-padding them.
 
 For `open_i2c` and `open_kmod`, use a Linux build with the `linux-i2c`
-feature (on by default in Rust). `open_eeprom` and `open_sx_core` on Linux do
-not require that feature. To open SFF-8636 over direct I2C, the caller must decide whether
+feature (on by default in Rust). `open_eeprom`, `open_sx_core` and `open_mst` on
+Linux do not require that feature. To open SFF-8636 over direct I2C, the caller must decide whether
 to allow the lower-byte-2 startup acknowledgment. Set
 `OpenOptions::default().with_acknowledge_startup_interrupt(true)` only if you
 intend that effect; the option is off by default. Without it, the open fails
@@ -98,6 +99,14 @@ Controls (`plan_tx_disable`, `plan_low_power`, `plan_reset`) return
 They are caller-driven: the caller performs the actions, supplies results
 and elapsed time, and decides what to do after a failure. A handle does not
 execute control writes or run a procedure on its own.
+
+To have the library perform the transfers, pass a plan and a transport you
+opened for writing to `xcvr::apply_control` or `xcvr::apply_application_select`.
+`xcvr::run_cdb` sends one CDB command the same way. Each call
+[blocks until its plan ends](../../crates/openxcvr/src/xcvr/execute.rs), keeps
+no state and never repeats a write. `apply_control` reads the control back:
+`NotHeld` means the module, or a switch that manages it, did not keep the
+written value. A failure does not undo earlier writes.
 
 The Rust blocks below cover the retained adapters and utilities.
 `cargo test --doc -p openxcvr` compiles them; the examples that open a

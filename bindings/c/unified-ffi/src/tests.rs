@@ -977,8 +977,300 @@ fn transport_read_uses_uninitialized_buffer_only_on_success() {
         assert_ne!(status, 0);
         assert!(!err.is_null());
         assert_eq!(buffer.map(|byte| byte.assume_init()), [0xAA; 4]);
+        let mut detail = openxcvr_unified_transport_error {
+            kind: -1,
+            write_may_have_applied: true,
+        };
+        assert_eq!(openxcvr_unified_error_transport(err, &mut detail), 0);
+        assert_eq!(
+            (detail.kind, detail.write_may_have_applied),
+            (OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_SHORT_TRANSFER, false)
+        );
         openxcvr_unified_error_free(err);
         openxcvr_unified_transport_close(transport);
         let _ = std::fs::remove_file(&path);
+    }
+}
+
+/// CMIS 5.3 memory as (page, offset) bytes. A CDB trigger answers with `cdb`.
+#[derive(Clone)]
+struct Cmis {
+    bytes: std::collections::BTreeMap<(u8, u8), u8>,
+    discards_writes: bool,
+    cdb: Vec<u8>,
+}
+impl Cmis {
+    fn new() -> Self {
+        let mut module = Self {
+            bytes: Default::default(),
+            discards_writes: false,
+            cdb: vec![1, 0, 0],
+        };
+        for (at, bytes) in [
+            ((0, 0), &[0x19u8, 0x53, 0, 6][..]),
+            ((0, 26), &[0x40]),
+            ((0, 37), &[1]),
+            ((1, 163), &[0x40]),
+        ] {
+            module.put(at, bytes);
+        }
+        module
+    }
+    fn put(&mut self, (page, offset): (u8, u8), bytes: &[u8]) {
+        for (i, byte) in bytes.iter().enumerate() {
+            self.bytes.insert((page, offset + i as u8), *byte);
+        }
+    }
+    unsafe fn open(self) -> *mut openxcvr_unified_xcvr {
+        own_handle(xcvr::open_transport(self, OpenOptions::default()).unwrap())
+    }
+    fn live(self) -> openxcvr_unified_live_transport {
+        openxcvr_unified_live_transport(Box::new(self))
+    }
+}
+impl Transport for Cmis {
+    fn read(
+        &mut self,
+        _: u8,
+        page: u8,
+        _: u8,
+        offset: u8,
+        buf: &mut [u8],
+    ) -> std::result::Result<(), ModuleError> {
+        for (i, byte) in buf.iter_mut().enumerate() {
+            *byte = *self
+                .bytes
+                .get(&(page, offset + i as u8))
+                .ok_or_else(|| ModuleError::Io("no answer".into()))?;
+        }
+        Ok(())
+    }
+    fn write(
+        &mut self,
+        _: u8,
+        page: u8,
+        _: u8,
+        offset: u8,
+        data: &[u8],
+    ) -> std::result::Result<(), ModuleError> {
+        if !self.discards_writes {
+            self.put((page, offset), data);
+        }
+        if (page, offset) == (0x9f, 128) {
+            let cdb = self.cdb.clone();
+            self.put((0, 37), &cdb[..1]);
+            self.put((0x9f, 134), &cdb[1..]);
+        }
+        Ok(())
+    }
+    fn probe(&mut self) -> std::result::Result<(), ModuleError> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_control_plan_is_carried_out_on_a_live_transport() {
+    unsafe {
+        let h = Cmis::new().open();
+        let mut plan = ptr::null_mut();
+        let concept = concept_code("low_power_control").unwrap();
+        assert_eq!(
+            openxcvr_unified_plan_control(h, concept, 0, 1, &mut plan, ptr::null_mut()),
+            0
+        );
+        let run = |live: *mut _, plan: *const _| {
+            let mut outcome = -1;
+            let mut err = ptr::null_mut();
+            let status = openxcvr_unified_apply_control(live, plan, 0, &mut outcome, &mut err);
+            openxcvr_unified_error_free(err);
+            (status, outcome)
+        };
+        let mut live = Cmis::new().live();
+        assert_eq!(
+            run(&mut live, plan),
+            (0, OPENXCVR_UNIFIED_CONTROL_OUTCOME_CONFIRMED)
+        );
+        let mut held = Cmis::new();
+        held.discards_writes = true;
+        assert_eq!(
+            run(&mut held.live(), plan),
+            (0, OPENXCVR_UNIFIED_CONTROL_OUTCOME_NOT_HELD)
+        );
+        let invalid = OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST;
+        assert_eq!(run(&mut live, ptr::null()), (invalid, 0));
+        assert_eq!(run(ptr::null_mut(), plan), (invalid, 0));
+        openxcvr_unified_control_plan_free(plan);
+        openxcvr_unified_close(h);
+    }
+}
+
+#[test]
+fn a_cdb_reply_is_owned_and_a_failure_status_is_a_reply() {
+    unsafe {
+        let h = Cmis::new().open();
+        for (cdb, status, bytes) in [
+            (vec![1, 2, !(7 + 9), 7, 9], 1, &[7u8, 9][..]),
+            (vec![1, 0, 0], 1, &[]),
+            (vec![0x45, 0, 0], 0x45, &[]),
+        ] {
+            let mut module = Cmis::new();
+            module.cdb = cdb;
+            let mut reply = ptr::null_mut();
+            assert_eq!(
+                openxcvr_unified_run_cdb(
+                    &mut module.live(),
+                    h,
+                    0x0041,
+                    ptr::null(),
+                    0,
+                    0,
+                    &mut reply,
+                    ptr::null_mut()
+                ),
+                0
+            );
+            assert_eq!((*reply).status, status);
+            assert_eq!((*reply).bytes.len, bytes.len());
+            assert_eq!((*reply).bytes.data.is_null(), bytes.is_empty());
+            if !bytes.is_empty() {
+                let got = slice::from_raw_parts((*reply).bytes.data, bytes.len());
+                assert_eq!(got, bytes);
+            }
+            openxcvr_unified_cdb_reply_free(reply);
+        }
+        openxcvr_unified_close(h);
+    }
+}
+
+#[test]
+fn an_error_says_what_the_transport_reported() {
+    unsafe fn detail(error: *mut openxcvr_unified_error) -> (i32, bool) {
+        let mut out = openxcvr_unified_transport_error {
+            kind: -1,
+            write_may_have_applied: true,
+        };
+        assert_eq!(openxcvr_unified_error_transport(error, &mut out), 0);
+        openxcvr_unified_error_free(error);
+        (out.kind, out.write_may_have_applied)
+    }
+    unsafe {
+        // The module stays busy, so whether the command ran is unknown.
+        let h = Cmis::new().open();
+        let mut module = Cmis::new();
+        module.cdb = vec![0x81, 0, 0];
+        let mut reply = ptr::NonNull::dangling().as_ptr();
+        let mut err = ptr::null_mut();
+        assert_eq!(
+            openxcvr_unified_run_cdb(
+                &mut module.live(),
+                h,
+                0x0041,
+                ptr::null(),
+                0,
+                0,
+                &mut reply,
+                &mut err
+            ),
+            OPENXCVR_UNIFIED_ERROR_KIND_TRANSPORT
+        );
+        assert!(reply.is_null());
+        assert_eq!(
+            detail(err),
+            (OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_TIMEOUT, true)
+        );
+
+        let mut procedure = ptr::null_mut();
+        let mut err = ptr::null_mut();
+        openxcvr_unified_begin_select_application(
+            h,
+            1,
+            [1].as_ptr(),
+            1,
+            &mut procedure,
+            ptr::null_mut(),
+        );
+        assert_ne!(
+            openxcvr_unified_apply_select_application(ptr::null_mut(), procedure, &mut err),
+            0
+        );
+        assert_eq!(
+            detail(err),
+            (OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_NONE, false)
+        );
+        openxcvr_unified_procedure_free(procedure);
+        openxcvr_unified_close(h);
+        assert_eq!(
+            openxcvr_unified_error_transport(
+                ptr::null(),
+                &mut openxcvr_unified_transport_error {
+                    kind: 0,
+                    write_may_have_applied: false
+                }
+            ),
+            OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST
+        );
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_switch_module_is_named_by_cage_or_by_slot_and_module() {
+    unsafe {
+        let open = |device: &CStr, cage, slot, module| {
+            let mut h = ptr::null_mut();
+            let mut err = ptr::null_mut();
+            let status = openxcvr_unified_open_mst(
+                device.as_ptr(),
+                cage,
+                slot,
+                module,
+                ptr::null(),
+                &mut h,
+                &mut err,
+            );
+            assert!(h.is_null());
+            let mut out = openxcvr_unified_transport_error {
+                kind: -1,
+                write_may_have_applied: true,
+            };
+            openxcvr_unified_error_transport(err, &mut out);
+            openxcvr_unified_error_free(err);
+            (status, out.kind)
+        };
+        let absent = c"/dev/mst/no_such_pciconf0";
+        let invalid = (
+            OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST,
+            OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_NONE,
+        );
+        assert_eq!(open(absent, 1, 0, 1), invalid);
+        assert_eq!(open(absent, 1, 1, 0), invalid);
+        let gone = OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_DISCONNECTED;
+        assert_eq!(open(absent, 1, 0, 0).1, gone);
+        assert_eq!(open(absent, 0, 0, 0).1, gone);
+        assert_eq!(
+            open(c"/dev/mst/mt53120_pci_cr0", 1, 0, 0).1,
+            OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_PERMISSION_DENIED
+        );
+
+        let mut switch = ptr::NonNull::dangling().as_ptr();
+        assert_ne!(
+            openxcvr_unified_read_mst_switch(absent.as_ptr(), &mut switch, ptr::null_mut()),
+            0
+        );
+        assert!(switch.is_null());
+        let mut live = ptr::NonNull::dangling().as_ptr();
+        assert_eq!(
+            openxcvr_unified_open_mst_transport(
+                absent.as_ptr(),
+                1,
+                0,
+                0,
+                2,
+                &mut live,
+                ptr::null_mut()
+            ),
+            OPENXCVR_UNIFIED_ERROR_KIND_INVALID_REQUEST
+        );
+        assert!(live.is_null());
     }
 }

@@ -45,7 +45,7 @@ impl Module {
             silent_reads: 0,
             failing_write: None,
             statuses: vec![1],
-            reply: vec![0, 0xff],
+            reply: vec![0, 0],
         };
         module.put(0, 0, &[0x19, 0x53, 0, 6]);
         module.put(0, 26, &[0x40]);

@@ -647,15 +647,22 @@ pub fn open_mst(
 }
 
 /// Open a separately owned transport to the same modules as [`open_mst`], for explicit
-/// caller reads and writes. Only one process may hold a module open for writing; see
+/// caller transfers. Unless `writable`, it refuses every write and takes no lock. Only one
+/// OpenXCVR process may hold a module open for writing; see
 /// [`openxcvr_transports::mst_vsc`] for what that does and does not exclude. No module
 /// revision is detected and module memory is not read.
 #[cfg(target_os = "linux")]
 pub fn open_mst_transport(
     device: Option<&Path>,
     target: MstTarget,
+    writable: bool,
 ) -> Result<impl Transport, XcvrError> {
-    MstModule::open(device, target).map_err(|e| mst_error(target, e))
+    if writable {
+        MstModule::open(device, target)
+    } else {
+        MstModule::open_read_only(device, target)
+    }
+    .map_err(|e| mst_error(target, e))
 }
 
 /// Read what a Spectrum switch ASIC reports about itself and its cages. No module memory

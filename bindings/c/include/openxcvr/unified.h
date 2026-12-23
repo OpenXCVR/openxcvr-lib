@@ -1573,6 +1573,61 @@ typedef int32_t openxcvr_unified_procedure_report_kind;
 #define OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_WAITED 3
 #define OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_FAILED 4
 
+typedef int32_t openxcvr_unified_control_outcome;
+#define OPENXCVR_UNIFIED_CONTROL_OUTCOME_CONFIRMED 1
+#define OPENXCVR_UNIFIED_CONTROL_OUTCOME_UNCHANGED 2
+#define OPENXCVR_UNIFIED_CONTROL_OUTCOME_NOT_HELD 3
+
+typedef int32_t openxcvr_unified_transport_error_kind;
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_NONE 0
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_INVALID 1
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_UNSUPPORTED 2
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_BUSY 3
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_PERMISSION_DENIED 4
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_DISCONNECTED 5
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_TIMEOUT 6
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_NACK 7
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_PROTOCOL 8
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_SHORT_TRANSFER 9
+#define OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_IO 10
+
+typedef struct openxcvr_unified_transport_error {
+    openxcvr_unified_transport_error_kind kind;
+    bool write_may_have_applied;
+} openxcvr_unified_transport_error;
+
+typedef struct openxcvr_unified_cdb_reply {
+    size_t size;
+    uint32_t version;
+    uint8_t status;
+    openxcvr_unified_bytes bytes;
+} openxcvr_unified_cdb_reply;
+
+#define OPENXCVR_UNIFIED_CDB_REPLY_VERSION 1
+/* oper_status and error_type are the switch's own codes: 0 initializing, 1 plugged and
+ * enabled, 2 unplugged, 3 plugged with the error in error_type. A module the switch reports
+ * an error for, such as one over its power budget, is present and usually readable. */
+typedef struct openxcvr_unified_mst_cage {
+    uint16_t cage;
+    uint8_t slot;
+    uint8_t module;
+    bool present;
+    uint8_t oper_status;
+    uint8_t error_type;
+} openxcvr_unified_mst_cage;
+
+typedef struct openxcvr_unified_mst_switch {
+    size_t size;
+    uint32_t version;
+    openxcvr_unified_text device;
+    openxcvr_unified_text chip;
+    openxcvr_unified_text firmware;
+    openxcvr_unified_text psid;
+    const openxcvr_unified_mst_cage * cages;
+    size_t cage_count;
+} openxcvr_unified_mst_switch;
+
+#define OPENXCVR_UNIFIED_MST_SWITCH_VERSION 1
 /* Return the loaded library's ABI version before using other entry points. */
 uint32_t openxcvr_unified_abi_version(void);
 
@@ -1607,6 +1662,15 @@ int32_t openxcvr_unified_open_i2c(uint32_t bus, const openxcvr_unified_options *
 int32_t openxcvr_unified_open_i2c_path(const char *device, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_open_eeprom(const char *path, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_open_kmod(uint32_t port, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
+/* Modules behind an NVIDIA Spectrum switch ASIC, through its own registers. device is a
+ * /dev/mst/..._pciconf... node, or NULL when the switch has exactly one. cage is the number
+ * printed on the faceplate; when it is 0, slot and module give the ASIC's own numbering,
+ * and otherwise they must be 0. The switch firmware keeps managing the module, so its state
+ * can change between calls. The handle never writes. read_mst_switch reads no module memory.
+ */
+int32_t openxcvr_unified_read_mst_switch(const char *device, openxcvr_unified_mst_switch **out, openxcvr_unified_error **err);
+void openxcvr_unified_mst_switch_free(openxcvr_unified_mst_switch *value);
+int32_t openxcvr_unified_open_mst(const char *device, uint16_t cage, uint8_t slot, uint8_t module, const openxcvr_unified_options *options, openxcvr_unified_xcvr **out, openxcvr_unified_error **err);
 /* Raw caller-operated transports are independent owners, never borrowed from an xcvr.
  * I2C transport open discovers layout with the same options and effects as open_i2c.
  * Data writes happen only on explicit transport_write. Buffers must cover len bytes.
@@ -1615,6 +1679,11 @@ typedef struct openxcvr_unified_live_transport openxcvr_unified_live_transport;
 int32_t openxcvr_unified_open_i2c_transport(uint32_t bus, const openxcvr_unified_options *options, openxcvr_unified_live_transport **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_open_i2c_path_transport(const char *device, const openxcvr_unified_options *options, openxcvr_unified_live_transport **out, openxcvr_unified_error **err);
 int32_t openxcvr_unified_open_eeprom_transport(const char *path, const openxcvr_unified_options *options, openxcvr_unified_live_transport **out, openxcvr_unified_error **err);
+/* The same modules as open_mst. writable 0 refuses every write and takes no lock. With 1,
+ * the open fails as busy while another OpenXCVR process has the module open for writing;
+ * that does not hold off the switch firmware or other vendors' tools. No module memory is read.
+ */
+int32_t openxcvr_unified_open_mst_transport(const char *device, uint16_t cage, uint8_t slot, uint8_t module, uint8_t writable, openxcvr_unified_live_transport **out, openxcvr_unified_error **err);
 /* The read buffer need not be initialized and is written only on success. */
 int32_t openxcvr_unified_transport_read(openxcvr_unified_live_transport *transport, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, uint8_t *data, size_t len, openxcvr_unified_error **err);
 int32_t openxcvr_unified_transport_write(openxcvr_unified_live_transport *transport, uint8_t slave_addr, uint8_t page, uint8_t bank, uint8_t offset, const uint8_t *data, size_t len, openxcvr_unified_error **err);
@@ -1629,6 +1698,9 @@ int32_t openxcvr_unified_check_support(openxcvr_unified_xcvr *xcvr, openxcvr_uni
 int32_t openxcvr_unified_check_support_json(openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, char **json, size_t *len);
 int32_t openxcvr_unified_get_value_json(openxcvr_unified_xcvr *xcvr, openxcvr_unified_concept concept, char **json, size_t *len);
 int32_t openxcvr_unified_error_to_json(const openxcvr_unified_error *error, char **json, size_t *len);
+/* What the transport reported, with kind NONE when the failure was not a transfer. After
+ * write_may_have_applied, read back before writing again. */
+int32_t openxcvr_unified_error_transport(const openxcvr_unified_error *error, openxcvr_unified_transport_error *out);
 void openxcvr_unified_error_free(openxcvr_unified_error *error);
 void openxcvr_unified_string_free(char *string);
 /* Steps never call transport callbacks and outlive their originating handle.
@@ -1711,6 +1783,23 @@ int32_t openxcvr_unified_procedure_next_json(const openxcvr_unified_procedure *s
 int32_t openxcvr_unified_procedure_report(openxcvr_unified_procedure *step, openxcvr_unified_procedure_report_kind kind, const uint8_t *data, size_t len, uint64_t elapsed_ns, openxcvr_unified_error **err);
 void openxcvr_unified_procedure_free(openxcvr_unified_procedure *step);
 
+/* These calls carry out one plan on a live transport and block until it ends. They keep no
+ * state and never repeat a write. A failure is not a rollback. timeout_ms bounds the wait
+ * after the last write, not the transfers themselves.
+ * apply_control writes the plan, then reads its confirmations until they hold: CONFIRMED,
+ * or UNCHANGED when they already held before the write. NOT_HELD means the module, or a
+ * switch that manages it, refused or replaced the write; it is a result, not an error.
+ * apply_select_application runs a begin_select_application procedure to its end; get the
+ * outcome or the failure with procedure_next_json.
+ * run_cdb sends one CMIS CDB command with its local payload (at most 120 bytes). xcvr
+ * supplies the revision and must be the same module. A command the module completes with a
+ * failure is a reply: status is then 40h or above and bytes is empty. A reply in extended
+ * payload pages includes its page padding.
+ */
+int32_t openxcvr_unified_apply_control(openxcvr_unified_live_transport *transport, const openxcvr_unified_control_plan *plan, uint32_t timeout_ms, openxcvr_unified_control_outcome *out, openxcvr_unified_error **err);
+int32_t openxcvr_unified_apply_select_application(openxcvr_unified_live_transport *transport, openxcvr_unified_procedure *procedure, openxcvr_unified_error **err);
+int32_t openxcvr_unified_run_cdb(openxcvr_unified_live_transport *transport, const openxcvr_unified_xcvr *xcvr, uint16_t opcode, const uint8_t *payload, size_t len, uint32_t timeout_ms, openxcvr_unified_cdb_reply **out, openxcvr_unified_error **err);
+void openxcvr_unified_cdb_reply_free(openxcvr_unified_cdb_reply *value);
 
 /* Page labels match captures: lower, page-00h through page-ffh, a0h, a2h.
  * A field lane of zero denotes no lane; instanced fields require a 1-based lane.

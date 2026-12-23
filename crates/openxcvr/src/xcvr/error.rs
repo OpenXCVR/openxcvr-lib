@@ -145,6 +145,17 @@ impl XcvrError {
         self.transport_detail.as_ref()
     }
 
+    /// A failed transfer on a caller's transport, keeping the transport's own
+    /// classification. `subject` names the operation.
+    pub fn from_transfer(subject: &str, error: &ModuleError) -> Self {
+        Self::new(
+            ErrorKind::Transport,
+            Some(subject.into()),
+            error.to_string(),
+        )
+        .with_transport_cause(error, None)
+    }
+
     /// Convert an adapter error while retaining its classification and diagnostic message.
     pub fn from_module_error(error: ModuleError) -> Self {
         let (kind, message) = match &error {

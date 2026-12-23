@@ -23,6 +23,14 @@ plan. `openxcvr_unified_begin_select_application`,
 `openxcvr_unified_begin_firmware_update`, and
 `openxcvr_unified_begin_diagnostics` start caller-driven steppers; see
 [controls and advanced monitoring](../../docs/guides/api-guide.md#controls-and-advanced-monitoring).
+`openxcvr_unified_apply_control`, `openxcvr_unified_apply_select_application`
+and `openxcvr_unified_run_cdb` perform the transfers for you on an
+`openxcvr_unified_live_transport` you opened for writing.
+
+On an NVIDIA Spectrum switch, `openxcvr_unified_read_mst_switch` lists the
+cages and `openxcvr_unified_open_mst` opens one. After a failure,
+`openxcvr_unified_error_transport` tells an empty cage from a busy or
+refused transfer.
 
 ## Overview
 

@@ -63,6 +63,25 @@ the public Git history are recorded in the initial public snapshot
 
 ### Added
 
+- `open_mst`, `open_mst_transport` and `read_mst_switch`, over the new
+  `openxcvr_transports::mst_vsc`, reach modules on NVIDIA Spectrum switches
+  through the switch ASIC's own register mailbox on `/dev/mst/*_pciconf*`.
+  They name a module by faceplate cage or by slot and module, reach banked
+  pages, list the switch's cages, and need neither the `sx_core` driver nor
+  NVIDIA's libraries. Only one OpenXCVR process may hold a module open for
+  writing; the switch firmware and NVIDIA's own tools are not held off. In C:
+  `openxcvr_unified_open_mst`, `_open_mst_transport` and `_read_mst_switch`.
+- `xcvr::apply_control`, `apply_application_select` and `run_cdb` carry out
+  one plan on a caller's transport when called, never repeat a write, and
+  report what the module then showed. A control whose registers do not hold
+  the written value is `ControlOutcome::NotHeld`. In C:
+  `openxcvr_unified_apply_control`, `_apply_select_application` and
+  `_run_cdb`.
+- `openxcvr_unified_error_transport` gives C callers the transport's own
+  failure kind and whether a write may have applied. Failures of
+  `openxcvr_unified_transport_read` and `_transport_write` carry it too.
+- `openxcvr_cmis::adapter::CdbRawPlan` plans a CDB exchange for an opcode
+  given at run time, with the framing and checks of the typed plans.
 - `open_sx_core` and `open_sx_core_transport`, over the new
   `openxcvr_transports::sx_core::SxCoreEeprom`, reach modules on NVIDIA
   Spectrum switches through the `sx_core` driver's per-page files, where no

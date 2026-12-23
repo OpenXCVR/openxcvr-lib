@@ -5,11 +5,13 @@
 #[allow(dead_code, unused_variables, clippy::match_single_binding)]
 mod generated;
 mod controls;
+mod live;
 mod procedures;
 mod rich;
 mod underneath;
 pub use controls::*;
 pub use generated::*;
+pub use live::*;
 pub use procedures::*;
 pub use underneath::*;
 
@@ -614,9 +616,7 @@ pub unsafe extern "C" fn openxcvr_unified_transport_read(
         // read therefore leaves the caller buffer untouched.
         let mut buffer = [0u8; 256];
         t.0.read(slave, page, bank, offset, &mut buffer[..len])
-            .map_err(|e| {
-                XcvrError::new(ErrorKind::Transport, Some("read".into()), e.to_string())
-            })?;
+            .map_err(|e| XcvrError::from_transfer("read", &e))?;
         ptr::copy_nonoverlapping(buffer.as_ptr(), data, len);
         Ok(())
     })
@@ -634,8 +634,8 @@ macro_rules! export_transport_io {
                 if data.is_null() || len == 0 || len > 256 - usize::from(offset) {
                     return Err(invalid("expected a nonempty transport buffer within one address space"));
                 }
-                t.0.$method(slave, page, bank, offset, slice::$slice(data, len)).map_err(|e|
-                    XcvrError::new(ErrorKind::Transport, Some(stringify!($method).into()), e.to_string()))
+                t.0.$method(slave, page, bank, offset, slice::$slice(data, len))
+                    .map_err(|e| XcvrError::from_transfer(stringify!($method), &e))
             })
         }
     };
@@ -983,6 +983,28 @@ pub unsafe extern "C" fn openxcvr_unified_error_to_json(
             return Err(invalid("NULL error"));
         }
         Ok(json::error(&(*error.cast::<OwnedError>()).source))
+    })
+}
+#[no_mangle]
+pub unsafe extern "C" fn openxcvr_unified_error_transport(
+    error: *const openxcvr_unified_error,
+    out: *mut openxcvr_unified_transport_error,
+) -> i32 {
+    typed(out, ptr::null_mut(), || {
+        if error.is_null() {
+            return Err(invalid("NULL error"));
+        }
+        let error = &(*error.cast::<OwnedError>()).source;
+        Ok(match error.transport_detail() {
+            None => openxcvr_unified_transport_error {
+                kind: OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_NONE,
+                write_may_have_applied: false,
+            },
+            Some(detail) => openxcvr_unified_transport_error {
+                kind: live::transport_error_kind(detail.kind),
+                write_may_have_applied: detail.write_may_have_applied,
+            },
+        })
     })
 }
 #[no_mangle]

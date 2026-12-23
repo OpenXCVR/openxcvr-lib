@@ -2004,6 +2004,72 @@ pub const OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_READ: i32 = 2;
 pub const OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_WAITED: i32 = 3;
 pub const OPENXCVR_UNIFIED_PROCEDURE_REPORT_KIND_FAILED: i32 = 4;
 
+#[allow(non_camel_case_types)]
+pub type openxcvr_unified_control_outcome = i32;
+pub const OPENXCVR_UNIFIED_CONTROL_OUTCOME_CONFIRMED: i32 = 1;
+pub const OPENXCVR_UNIFIED_CONTROL_OUTCOME_UNCHANGED: i32 = 2;
+pub const OPENXCVR_UNIFIED_CONTROL_OUTCOME_NOT_HELD: i32 = 3;
+
+#[allow(non_camel_case_types)]
+pub type openxcvr_unified_transport_error_kind = i32;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_NONE: i32 = 0;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_INVALID: i32 = 1;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_UNSUPPORTED: i32 = 2;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_BUSY: i32 = 3;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_PERMISSION_DENIED: i32 = 4;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_DISCONNECTED: i32 = 5;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_TIMEOUT: i32 = 6;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_NACK: i32 = 7;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_PROTOCOL: i32 = 8;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_SHORT_TRANSFER: i32 = 9;
+pub const OPENXCVR_UNIFIED_TRANSPORT_ERROR_KIND_IO: i32 = 10;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_transport_error {
+    pub r#kind: openxcvr_unified_transport_error_kind,
+    pub r#write_may_have_applied: bool,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_cdb_reply {
+    pub r#size: usize,
+    pub r#version: u32,
+    pub r#status: u8,
+    pub r#bytes: openxcvr_unified_bytes,
+}
+
+pub const OPENXCVR_UNIFIED_CDB_REPLY_VERSION: u32 = 1;
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_mst_cage {
+    pub r#cage: u16,
+    pub r#slot: u8,
+    pub r#module: u8,
+    pub r#present: bool,
+    pub r#oper_status: u8,
+    pub r#error_type: u8,
+}
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct openxcvr_unified_mst_switch {
+    pub r#size: usize,
+    pub r#version: u32,
+    pub r#device: openxcvr_unified_text,
+    pub r#chip: openxcvr_unified_text,
+    pub r#firmware: openxcvr_unified_text,
+    pub r#psid: openxcvr_unified_text,
+    pub r#cages: *const openxcvr_unified_mst_cage,
+    pub r#cage_count: usize,
+}
+
+pub const OPENXCVR_UNIFIED_MST_SWITCH_VERSION: u32 = 1;
 #[derive(Clone, Copy)]
 pub(crate) enum ControlPlanCall {
     TxDisable,
