@@ -110,6 +110,7 @@ impl Shared {
             memory.insert((0x50, 0, 0, offset), offset ^ 0x5a);
             memory.insert((0x51, 0, 0, offset), offset ^ 0xa5);
             memory.insert((0x50, 0x20, 1, offset), offset.wrapping_mul(3));
+            memory.insert((0x50, 0x10, 0, offset), offset.wrapping_mul(5));
         }
         let mut params = [0; 12];
         params[PARAMS_VENDOR] = VENDOR_NVIDIA;
@@ -389,12 +390,20 @@ impl Fake {
             self.mcia_status
         };
         if p[3] == 0 {
+            // Like real modules: a missing bank selects bank 0, a missing page page 00h.
+            let has = |page, bank| self.memory.contains_key(&(device, page, bank, 255));
+            let selected = match (has(page, bank), has(page, 0)) {
+                (true, _) => (page, bank),
+                (false, true) => (page, 0),
+                (false, false) => (0, 0),
+            };
             for i in 0..size {
-                let key = if offset < 128 {
-                    (device, 0, 0, offset + i)
-                } else {
-                    (device, page, bank, offset + i)
-                };
+                if (page, bank) != (0, 0) && offset < 128 {
+                    assert_eq!((method, offset + i), (Method::Get as u8, 126 + i));
+                    p[16 + usize::from(i)] = [selected.1, selected.0][usize::from(i)];
+                    continue;
+                }
+                let key = (device, selected.0, selected.1, offset + i);
                 let cell = self.memory.entry(key).or_default();
                 if method == Method::Set as u8 {
                     *cell = p[16 + usize::from(i)];
@@ -553,6 +562,7 @@ fn reads_a_banked_page_in_atomic_chunks() {
     assert_eq!(
         fake.0.borrow().mcia,
         [
+            (1, 0x50, 0x20, 1, 126, 2),
             (1, 0x50, 0x20, 1, 128, 48),
             (1, 0x50, 0x20, 1, 176, 48),
             (1, 0x50, 0x20, 1, 224, 32),
@@ -596,6 +606,53 @@ fn rejects_addresses_the_module_does_not_have() {
     assert!(fake.0.borrow().mcia.is_empty());
 }
 
+/// Such a module answers with page 00h or bank 0 and no error. A read would name bytes that
+/// are not there, and a write would change another page or bank and then read back as correct.
+#[test]
+fn a_page_or_bank_the_module_lacks_is_neither_read_nor_written() {
+    for (page, bank, selected) in [
+        (0x7f, 0, "selected page 0x00"),
+        (0x10, 1, "page 0x10 bank 0"),
+        (0, 1, "page 0x00 bank 0"),
+    ] {
+        let fake = Shared::new();
+        let before = fake.0.borrow().memory.clone();
+        let mut module = fake.module();
+        let mut data = [0xee; 4];
+        let read = module.read(0x50, page, bank, 128, &mut data).unwrap_err();
+        let inner = classify::transport_failure(&read).unwrap();
+        assert_eq!(inner.kind, ErrorKind::Unsupported);
+        assert!(inner.detail.contains(selected), "{}", inner.detail);
+        assert_eq!(data, [0xee; 4]);
+        assert_eq!(
+            failure(module.write(0x50, page, bank, 130, &[1])),
+            (ErrorKind::Unsupported, false)
+        );
+        assert_eq!(fake.0.borrow().memory, before);
+    }
+    // An SFP's A2h address has pages but no banks: its byte 126 means something else.
+    let fake = Shared::new().set(|f| {
+        for offset in 128..=255 {
+            f.memory.insert((0x51, 2, 0, offset), 9);
+        }
+    });
+    let mut data = [0; 1];
+    fake.module().read(0xa2, 2, 0, 200, &mut data).unwrap();
+    assert_eq!(data, [9]);
+    let before = fake.0.borrow().mcia.len();
+    for (address, page) in [(0xa2, 2), (0x51, 0), (0xa0, 0)] {
+        assert_eq!(
+            failure(fake.module().read(address, page, 1, 200, &mut data)),
+            (ErrorKind::Unsupported, false)
+        );
+    }
+    assert_eq!(fake.0.borrow().mcia.len(), before);
+    assert_eq!(
+        failure(fake.module().read(0xa2, 3, 0, 200, &mut data)),
+        (ErrorKind::Unsupported, false)
+    );
+}
+
 #[test]
 fn writes_exactly_the_bytes_given() {
     let fake = Shared::new();
@@ -607,7 +664,9 @@ fn writes_exactly_the_bytes_given() {
     assert_eq!(around, [25 ^ 0x5a, 0x40, 27 ^ 0x5a]);
     let fake = fake.0.borrow();
     assert_eq!(fake.mcia[0], (2, 0x50, 0, 0, 26, 1));
-    assert_eq!(fake.mcia[1], (2, 0x50, 0x20, 1, 254, 2));
+    assert_eq!(fake.mcia[1], (1, 0x50, 0x20, 1, 126, 2));
+    assert_eq!(fake.mcia[2], (2, 0x50, 0x20, 1, 254, 2));
+    assert_eq!(fake.mcia.len(), 4);
     assert_eq!(fake.memory[&(0x50, 0x20, 1, 253)], 253u8.wrapping_mul(3));
 }
 
@@ -665,7 +724,7 @@ fn rejected_operations_did_not_write_but_internal_failures_may_have() {
 
 #[test]
 fn a_partly_written_transfer_is_uncertain_and_says_how_far_it_got() {
-    let fake = Shared::new().set(|f| f.mcia_limit = 1);
+    let fake = Shared::new().set(|f| f.mcia_limit = 2);
     let err = fake
         .module()
         .write(0x50, 0x20, 1, 128, &[7; 100])
@@ -673,12 +732,17 @@ fn a_partly_written_transfer_is_uncertain_and_says_how_far_it_got() {
     let inner = classify::transport_failure(&err).unwrap();
     assert!(inner.write_may_have_applied && !inner.is_retryable());
     assert!(inner.detail.contains("first 48 of 100"), "{}", inner.detail);
-    assert_eq!(fake.0.borrow().mcia.len(), 2, "no chunk is replayed");
+    assert_eq!(fake.0.borrow().mcia.len(), 3, "no chunk is replayed");
+
+    // The failed page check came before the write, so nothing was written.
+    let fake = Shared::new().set(|f| f.mcia_limit = 0);
+    let result = fake.module().write(0x50, 0x20, 1, 128, &[7; 100]);
+    assert_eq!(failure(result), (ErrorKind::Disconnected, false));
 }
 
 #[test]
 fn a_failed_read_leaves_the_buffer_alone() {
-    let fake = Shared::new().set(|f| f.mcia_limit = 1);
+    let fake = Shared::new().set(|f| f.mcia_limit = 2);
     let mut page = [0xee; 128];
     assert!(fake.module().read(0x50, 0x20, 1, 128, &mut page).is_err());
     assert_eq!(page, [0xee; 128]);

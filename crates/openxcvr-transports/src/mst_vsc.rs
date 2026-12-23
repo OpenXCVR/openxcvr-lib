@@ -41,9 +41,12 @@
 //! # Writes and errors
 //!
 //! Opening and probing write nothing to a module. Nothing is replayed. Page and bank
-//! selection bytes are refused, because every request carries its own page and bank. An
-//! error is marked [`crate::Error::write_may_have_applied`] unless the ASIC is known not to
-//! have started the write. A failed longer write names how many leading bytes were
+//! selection bytes are refused, because every request carries its own page and bank. A
+//! page or bank that the module does not have is refused too: the module would use page
+//! 00h or bank 0 instead, without an error.
+//!
+//! An error is marked [`crate::Error::write_may_have_applied`] unless the ASIC is known not
+//! to have started the write. A failed longer write names how many leading bytes were
 //! confirmed.
 
 use std::collections::BTreeMap;
@@ -912,7 +915,34 @@ impl<I: MstIoctl> Module<I> {
         })
     }
 
+    /// Refuse a page or bank that the module does not have. It would select page 00h or
+    /// bank 0 instead and answer without an error, so a read would pass off other bytes
+    /// and a write would change them. The selection bytes say what it did select.
+    fn check_selection(&mut self, at: Address) -> Result<()> {
+        if (at.page, at.bank) == (0, 0) {
+            return Ok(());
+        }
+        let mut selected = [0; 2];
+        self.mcia(Method::Get, Address { offset: 126, ..at }, &mut selected)?;
+        let [bank, page] = selected;
+        // Only a CMIS module has banks, so byte 126 counts only when one was asked for.
+        if page == at.page && (at.bank == 0 || bank == at.bank) {
+            return Ok(());
+        }
+        let mut detail = format!("the module does not have page 0x{:02x}", at.page);
+        if at.bank != 0 {
+            detail.push_str(&format!(
+                " bank {}; it selected page 0x{page:02x} bank {bank}",
+                at.bank
+            ));
+        } else {
+            detail.push_str(&format!("; it selected page 0x{page:02x}"));
+        }
+        Err(Error::new(ErrorKind::Unsupported, detail))
+    }
+
     fn transfer(&mut self, method: Method, mut at: Address, data: &mut [u8]) -> Result<()> {
+        self.check_selection(at)?;
         let total = data.len();
         let mut done = 0;
         while done < total {
@@ -1014,6 +1044,12 @@ fn address(slave_addr: u8, page: u8, bank: u8, offset: u8, len: usize) -> Result
             ))
         }
     };
+    if flat && bank != 0 {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            format!("module address 0x{slave_addr:02x} has no banks, got bank {bank}"),
+        ));
+    }
     if offset < 128 && page != 0 {
         return Err(Error::new(
             ErrorKind::Unsupported,
