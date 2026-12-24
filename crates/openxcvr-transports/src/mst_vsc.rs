@@ -55,7 +55,6 @@
 //! to have started the write. A failed longer write names how many leading bytes were
 //! confirmed.
 
-use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io;
 use std::os::fd::{AsFd, AsRawFd};
@@ -118,15 +117,15 @@ const MGIR: u16 = 0x9020;
 const MGPIR: u16 = 0x9100;
 const PLLP: u16 = 0x504a;
 const PMLP: u16 = 0x5002;
+const PMTDB: u16 = 0x501a;
 const PMAOS: u16 = 0x5012;
 const MCIA: u16 = 0x9014;
 /// Operation status of a request that was refused because its register is in use.
 const IN_USE: u8 = 1;
+/// Operation status of a request about a local port that is not in use.
+const BAD_PARAMETER: u8 = 7;
 /// How often such a request is made at least before giving up.
 const ATTEMPTS: u32 = 16;
-
-/// Highest local port number any known Spectrum ASIC uses.
-const LAST_LOCAL_PORT: u16 = 528;
 
 /// One module position on the switch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,7 +144,9 @@ pub enum MstTarget {
 /// What the ASIC reports about one cage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MstCage {
-    /// The number printed on the faceplate.
+    /// The number printed on the faceplate, or zero while the switch gives it none: when the
+    /// cage is disabled, when the one next to it is split eight ways and takes its ports, and
+    /// for some seconds when the switch's software restarts.
     pub cage: u16,
     /// Line card slot; zero on fixed switches.
     pub slot: u8,
@@ -181,7 +182,7 @@ pub struct MstSwitch {
     pub firmware: String,
     /// Board identifier (PSID).
     pub psid: String,
-    /// Cages in faceplate order.
+    /// Every cage, in faceplate order. Those without a number come last.
     pub cages: Vec<MstCage>,
 }
 
@@ -202,7 +203,8 @@ pub struct MstModule(Module<Node>);
 impl MstModule {
     /// Open a module for reads and writes. Fails with [`ErrorKind::Busy`] while another
     /// OpenXCVR process has it open for writing, and with [`ErrorKind::Disconnected`] when
-    /// the cage does not exist or is empty.
+    /// the cage does not exist or is empty. While the switch gives some cages no number, a
+    /// number that is then uncertain is [`ErrorKind::Busy`] too, not absent.
     pub fn open(device: Option<&Path>, target: MstTarget) -> Result<Self> {
         Self::open_as(device, target, false)
     }
@@ -397,6 +399,9 @@ enum Method {
     Get = 1,
     Set = 2,
 }
+
+/// A line-card slot, zero on a fixed switch, and a module in it.
+type Position = (u8, u8);
 
 /// One ASIC, reached through its register mailbox.
 #[derive(Debug)]
@@ -608,69 +613,89 @@ impl<I: MstIoctl> Asic<I> {
         }
     }
 
-    /// The cage label and module position of a local port, if it has both.
-    fn port(&mut self, port: u16) -> Result<Option<(u16, (u8, u8))>> {
-        let port_word = (u32::from(port) & 0xff) << 16 | (u32::from(port) >> 8 & 3) << 12;
+    /// The faceplate number of a module's cage. The ASIC always names a first port for a
+    /// module, but that port has a number only while it is in use, and it can belong to the
+    /// cage next to it, when that is split eight ways.
+    fn cage_number(&mut self, slot: u8, module: u8) -> Result<Option<u16>> {
+        let mut pmtdb = [0u8; 64];
+        // One port of one lane, which modules of every size have.
+        put_u32(
+            &mut pmtdb,
+            0,
+            u32::from(slot & 0xf) << 24 | u32::from(module) << 16 | 1 << 12 | 1 << 8,
+        );
+        self.get(PMTDB, &mut pmtdb)?;
+        let port = (get_u32(&pmtdb, 4) >> 16 & 0x3ff) as u16;
+        if pmtdb[3] & 0xf != 0 || port == 0 {
+            return Ok(None);
+        }
         let mut pllp = [0u8; 24];
-        put_u32(&mut pllp, 0, port_word);
-        // The ASIC rejects a local port that is not in use.
-        if self.access(PLLP, Method::Get, &mut pllp)? != 0 {
+        if !self.port_register(PLLP, port, &mut pllp)? {
             return Ok(None);
         }
-        let label = (get_u32(&pllp, 0) & 0x3ff) as u16;
-        if label == 0 {
-            return Ok(None);
-        }
+        let number = (get_u32(&pllp, 0) & 0x3ff) as u16;
         let mut pmlp = [0u8; 64];
-        put_u32(&mut pmlp, 0, port_word);
-        self.get(PMLP, &mut pmlp)?;
-        if get_u32(&pmlp, 0) & 0xff == 0 {
+        if number == 0 || !self.port_register(PMLP, port, &mut pmlp)? {
             return Ok(None);
         }
         let lane = get_u32(&pmlp, 4);
-        Ok(Some((label, ((lane >> 8 & 0xf) as u8, lane as u8))))
+        let its_own = pmlp[3] != 0 && ((lane >> 8 & 0xf) as u8, lane as u8) == (slot, module);
+        Ok(its_own.then_some(number))
     }
 
-    /// The faceplate map. Split ports share a cage and must agree about its module.
-    fn cage_map(&mut self) -> Result<BTreeMap<u16, (u8, u8)>> {
-        let mut map = BTreeMap::new();
-        for port in 1..=LAST_LOCAL_PORT {
-            let Some((label, position)) = self.port(port)? else {
-                continue;
-            };
-            if *map.entry(label).or_insert(position) != position {
-                return Err(ambiguous(label));
-            }
+    /// Read a register of a local port. False: the port is not in use.
+    fn port_register(&mut self, register: u16, port: u16, payload: &mut [u8]) -> Result<bool> {
+        put_u32(payload, 0, port_word(port));
+        match self.access(register, Method::Get, payload)? {
+            0 => Ok(true),
+            BAD_PARAMETER => Ok(false),
+            status => Err(operation_error(register, status)),
         }
-        Ok(map)
     }
 
-    /// The module position of one cage. A fixed switch labels each cage once, so the search
-    /// ends at the first port with the label. Line cards can repeat a label, which only the
-    /// whole map shows.
-    fn find_cage(&mut self, cage: u16) -> Result<Option<(u8, u8)>> {
-        if self.module_counts(0)?.1 != 0 {
-            return Ok(self.cage_map()?.get(&cage).copied());
-        }
-        // An unsplit cage starts at every fourth port, so those come first.
-        let starts = (1..=LAST_LOCAL_PORT).filter(|port| port % 4 == 1);
-        let others = (1..=LAST_LOCAL_PORT).filter(|port| port % 4 != 1);
-        for port in starts.chain(others) {
-            let Some((_, position)) = self.port(port)?.filter(|(label, _)| *label == cage) else {
-                continue;
-            };
-            // Ports split from one cage lie within one group of eight.
-            let first = (port - 1) / 8 * 8 + 1;
-            for sibling in (first..first + 8).filter(|sibling| *sibling != port) {
-                if let Some(found) = self.port(sibling)? {
-                    if found.0 == cage && found.1 != position {
-                        return Err(ambiguous(cage));
-                    }
-                }
+    /// Every module position, with the number of its cage if the switch gives one.
+    fn cages(&mut self) -> Result<Vec<(Option<u16>, Position)>> {
+        let mut cages = Vec::new();
+        for slot in 0..=self.module_counts(0)?.1 {
+            for module in 0..self.module_counts(slot)?.0 {
+                cages.push((self.cage_number(slot, module)?, (slot, module)));
             }
-            return Ok(Some(position));
         }
-        Ok(None)
+        Ok(cages)
+    }
+
+    /// The module position of one cage.
+    fn find_cage(&mut self, cage: u16) -> Result<Position> {
+        let (modules, slots) = self.module_counts(0)?;
+        // Fixed switches number each cage once, mostly in the order of the modules. Line
+        // cards can repeat a number, which only a look at all of them shows.
+        if let Some(module) = cage.checked_sub(1).and_then(|m| u8::try_from(m).ok()) {
+            if slots == 0 && module < modules && self.cage_number(0, module)? == Some(cage) {
+                return Ok((0, module));
+            }
+        }
+        let cages = self.cages()?;
+        let found: Vec<_> = cages.iter().filter(|c| c.0 == Some(cage)).collect();
+        let unnumbered = cages.iter().filter(|c| c.0.is_none()).count();
+        match found[..] {
+            [(_, position)] if slots == 0 || unnumbered == 0 => Ok(*position),
+            [] if unnumbered == 0 => Err(Error::new(
+                ErrorKind::Disconnected,
+                format!("this switch has no cage {cage}"),
+            )),
+            [] | [_] => Err(Error::new(
+                ErrorKind::Busy,
+                format!(
+                    "cage {cage} is uncertain: the switch gives {unnumbered} of its {} modules no \
+                     number, as when their ports are disabled or its software restarts",
+                    cages.len()
+                ),
+            )),
+            _ => Err(Error::new(
+                ErrorKind::Protocol,
+                format!("more than one cage of this switch has the number {cage}"),
+            )),
+        }
     }
 
     /// The modules in a slot, and the line-card slots of the switch.
@@ -694,16 +719,17 @@ impl<I: MstIoctl> Asic<I> {
 
     fn describe(mut self, device: PathBuf) -> Result<MstSwitch> {
         let mut cages = Vec::new();
-        for (cage, (slot, module)) in self.cage_map()? {
+        for (number, (slot, module)) in self.cages()? {
             let (oper_status, error_type) = self.cage_state(slot, module)?;
             cages.push(MstCage {
-                cage,
+                cage: number.unwrap_or(0),
                 slot,
                 module,
                 oper_status,
                 error_type,
             });
         }
+        cages.sort_by_key(|c| (c.cage == 0, c.cage, c.slot, c.module));
         Ok(MstSwitch {
             device,
             chip: self.chip,
@@ -882,9 +908,7 @@ impl<I: MstIoctl> Module<I> {
         let absent = |message: String| Error::new(ErrorKind::Disconnected, message);
         let (slot, module) = match target {
             MstTarget::Module { slot, module } => (slot, module),
-            MstTarget::Cage(cage) => asic
-                .find_cage(cage)?
-                .ok_or_else(|| absent(format!("this switch has no cage {cage}")))?,
+            MstTarget::Cage(cage) => asic.find_cage(cage)?,
         };
         if slot > 0xf {
             return Err(absent(format!("this switch has no slot {slot}")));
@@ -1227,11 +1251,9 @@ fn detect_abi(io: &mut impl MstIoctl) -> Result<Abi> {
     ))
 }
 
-fn ambiguous(cage: u16) -> Error {
-    Error::new(
-        ErrorKind::Protocol,
-        format!("the ASIC maps cage {cage} to more than one module"),
-    )
+/// A local port number as the first word of the port registers takes it.
+fn port_word(port: u16) -> u32 {
+    (u32::from(port) & 0xff) << 16 | (u32::from(port) >> 8 & 3) << 12
 }
 
 fn operation_error(register: u16, status: u8) -> Error {

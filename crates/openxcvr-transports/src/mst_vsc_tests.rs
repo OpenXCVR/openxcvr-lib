@@ -45,6 +45,8 @@ struct Fake {
     slots: u8,
     /// Local port to (label, width, slot, module).
     ports: HashMap<u16, (u16, u8, u8, u8)>,
+    /// Modules whose ports are out of use, as while the switch's software restarts.
+    unused: std::ops::Range<u8>,
     /// (slot, module) to (oper_status, error_type).
     states: HashMap<(u8, u8), (u8, u8)>,
     /// (device, page, bank, offset) to byte. Lower memory uses page and bank zero.
@@ -63,6 +65,10 @@ struct Fake {
     /// Refuse this many of every `refuse.1` requests, because the switch's driver is at the
     /// register. A refusal runs nothing and leaves other bytes in the reply.
     refuse: (usize, usize),
+    /// Refuse every request for this register in the same way.
+    in_use: Option<u16>,
+    /// A module, and a port that the switch calls its first but that is another's.
+    taken: Option<(u8, u16)>,
     semaphore: u32,
     /// Reads of the semaphore after which a foreign owner releases it.
     foreign_release: Option<usize>,
@@ -108,7 +114,15 @@ impl Shared {
             ports.insert(port, (1, 1, 0, 0));
         }
         ports.insert(245, (2, 8, 0, 1));
+        for module in 2..64 {
+            // 1 to 237, then 249 and 253.
+            let first = 4 * u16::from(module);
+            let port = if module < 62 { first - 7 } else { first + 1 };
+            ports.insert(port, (u16::from(module) + 1, 8, 0, module));
+        }
         ports.insert(257, (65, 1, 0, 64));
+        let mut states: HashMap<_, _> = (0..65).map(|module| ((0, module), (2, 0))).collect();
+        states.extend([((0, 0), (3, 7)), ((0, 1), (1, 0))]);
         let mut memory = HashMap::new();
         for offset in 0..=255u8 {
             memory.insert((0x50, 0, 0, offset), offset ^ 0x5a);
@@ -125,7 +139,8 @@ impl Shared {
             modules: 65,
             slots: 0,
             ports,
-            states: [((0, 0), (3, 7)), ((0, 1), (1, 0)), ((0, 64), (2, 0))].into(),
+            unused: 0..0,
+            states,
             memory,
             mcia_status: 0,
             mcia_limit: usize::MAX,
@@ -135,6 +150,8 @@ impl Shared {
             locked_elsewhere: false,
             requests: 0,
             refuse: (0, 1),
+            in_use: None,
+            taken: None,
             semaphore: 0,
             foreign_release: None,
             foreign_next: 0,
@@ -331,11 +348,13 @@ impl Fake {
         let words = (get_u32(&self.mailbox, 16) >> 16 & 0x7ff) as usize - 1;
         assert_eq!(get_u32(&self.mailbox, 16) >> 27, 3);
         let mut payload = self.mailbox[HEADER..HEADER + words * 4].to_vec();
-        let status = if self.requests % self.refuse.1 < self.refuse.0 {
+        let register = (operation >> 16) as u16;
+        let refused = self.requests % self.refuse.1 < self.refuse.0;
+        let status = if refused || self.in_use == Some(register) {
             payload.fill(0xee);
             1
         } else {
-            self.register((operation >> 16) as u16, method, &mut payload)
+            self.register(register, method, &mut payload)
         };
         self.mailbox[2] = status;
         if !self.no_reply {
@@ -358,7 +377,20 @@ impl Fake {
                 p[6] = self.slots;
                 p[7] = self.modules;
             }
+            (PMTDB, 64) if self.taken.is_some_and(|(module, _)| p[1] == module) => {
+                p[4..6].copy_from_slice(&self.taken.unwrap().1.to_be_bytes());
+            }
+            (PMTDB, 64) => {
+                assert_eq!(p[2], 0x11, "one port of one lane");
+                let at = (p[0] & 0xf, p[1]);
+                let of_module = self.ports.iter().filter(|(_, p)| (p.2, p.3) == at);
+                match of_module.map(|(port, _)| *port).min() {
+                    Some(port) => p[4..6].copy_from_slice(&port.to_be_bytes()),
+                    None => p[3] = 2,
+                }
+            }
             (PLLP, 24) => match self.ports.get(&port) {
+                Some((.., module)) if self.unused.contains(module) => return 7,
                 Some((label, ..)) => p[2..4].copy_from_slice(&label.to_be_bytes()),
                 None => return 7,
             },
@@ -485,63 +517,100 @@ fn refuses_other_vendors_drivers_and_asics() {
     assert_eq!(kind(fake.asic()), ErrorKind::Unsupported);
 }
 
+fn cages(fake: &Shared) -> Vec<MstCage> {
+    let switch = fake.asic().unwrap().describe("/dev/mst/x".into()).unwrap();
+    switch.cages
+}
+
 #[test]
 fn describes_every_cage_with_its_state() {
     let fake = Shared::new();
-    let switch = fake.asic().unwrap().describe("/dev/mst/x".into()).unwrap();
-    let cages: Vec<_> = switch
-        .cages
-        .iter()
-        .map(|c| (c.cage, c.slot, c.module, c.oper_status, c.error_type))
-        .collect();
-    assert_eq!(cages, [(1, 0, 0, 3, 7), (2, 0, 1, 1, 0), (65, 0, 64, 2, 0)]);
-    let present: Vec<_> = switch.cages.iter().map(MstCage::present).collect();
-    assert_eq!(present, [true, true, false]);
+    let cages = cages(&fake);
+    let numbers: Vec<_> = cages.iter().map(|c| c.cage).collect();
+    assert_eq!(numbers, (1..=65).collect::<Vec<_>>());
+    let of = |at: usize| {
+        let c = &cages[at];
+        (c.slot, c.module, c.oper_status, c.error_type, c.present())
+    };
+    assert_eq!(of(0), (0, 0, 3, 7, true));
+    assert_eq!(of(1), (0, 1, 1, 0, true));
+    assert_eq!(of(64), (0, 64, 2, 0, false));
     assert!(fake.0.borrow().mcia.is_empty());
 }
 
 #[test]
-fn refuses_split_ports_that_disagree_about_their_module() {
-    // Line cards can repeat a label anywhere, so a switch that takes them is searched
-    // completely.
-    for (slots, port, position) in [(0, 248, (0, 5)), (8, 257, (1, 0))] {
-        let fake = Shared::new().set(|f| {
-            f.slots = slots;
-            f.ports.insert(port, (1, 1, position.0, position.1));
-        });
-        assert_eq!(kind(fake.open(MstTarget::Cage(1))), ErrorKind::Protocol);
-        assert_eq!(
-            kind(fake.asic().unwrap().describe("/dev/mst/x".into())),
-            ErrorKind::Protocol
-        );
+fn a_cage_whose_number_the_switch_withholds_is_not_called_absent() {
+    let fake = Shared::new().set(|f| f.unused = 0..3);
+    // Cages 1 to 3 exist, and cage 99 might be one of them.
+    for cage in [1, 3, 99] {
+        let error = fake.open(MstTarget::Cage(cage)).err().unwrap();
+        assert_eq!(error.kind, ErrorKind::Busy);
+        assert!(error.detail.contains("3 of its 65 modules"), "{error:?}");
     }
+    assert_eq!(kind(fake.open(MstTarget::Cage(5))), ErrorKind::Disconnected); // empty
+    assert!(fake.open(MstTarget::Module { slot: 0, module: 1 }).is_ok());
+    let cages = cages(&fake);
+    assert_eq!((cages.len(), cages[0].cage), (65, 4));
+    let last: Vec<_> = cages[62..].iter().map(|c| (c.cage, c.module)).collect();
+    assert_eq!(last, [(0, 0), (0, 1), (0, 2)]);
 }
 
 #[test]
-fn opening_a_cage_of_a_fixed_switch_stops_searching_at_its_port() {
-    // Cage 1 is on local port 241, which is the 61st port of a cage's first lanes.
+fn a_cage_whose_ports_its_neighbour_took_has_no_number() {
+    // Cage 1 split eight ways, with the port that the switch still calls module 1's first.
+    let fake = Shared::new().set(|f| {
+        f.ports.insert(245, (1, 1, 0, 0));
+        f.taken = Some((1, 245));
+    });
+    assert_eq!(fake.module().module, 0);
+    assert_eq!(kind(fake.open(MstTarget::Cage(2))), ErrorKind::Busy);
+    let cages = cages(&fake);
+    assert_eq!((cages[0].cage, cages[1].cage), (1, 3));
+    assert_eq!((cages[64].cage, cages[64].module), (0, 1));
+}
+
+#[test]
+fn a_number_on_two_line_cards_names_neither() {
+    let fake = Shared::new().set(|f| {
+        f.slots = 1;
+        for module in 0..65 {
+            let number = if module == 0 { 1 } else { 100 + module };
+            f.ports.insert(300 + module, (number, 8, 1, module as u8));
+        }
+        f.states.extend((0..65).map(|module| ((1, module), (2, 0))));
+    });
+    assert_eq!(kind(fake.open(MstTarget::Cage(1))), ErrorKind::Protocol);
+    assert!(fake.open(MstTarget::Cage(2)).is_ok());
+    let first: Vec<_> = cages(&fake)[..2].iter().map(|c| (c.cage, c.slot)).collect();
+    assert_eq!(first, [(1, 0), (1, 1)]);
+
+    // Nor does it name one while the other has no number.
+    fake.0.borrow_mut().ports.insert(300, (0, 8, 1, 0));
+    assert_eq!(kind(fake.open(MstTarget::Cage(1))), ErrorKind::Busy);
+}
+
+#[test]
+fn opening_a_cage_needs_few_requests() {
     let fake = Shared::new();
     fake.module();
     let requests = fake.0.borrow().requests;
-    assert!(requests <= 90, "{requests} requests to open one cage");
+    assert!(requests <= 7, "{requests} requests to open one cage");
 
-    // A cage on a port that no unsplit cage starts at is still found.
+    // A cage whose number does not follow from its module is still found.
     let fake = Shared::new().set(|f| {
-        f.ports.insert(444, (7, 1, 0, 1));
+        f.ports.insert(245, (70, 8, 0, 1));
     });
-    let module = fake.open(MstTarget::Cage(7)).unwrap();
+    let module = fake.open(MstTarget::Cage(70)).unwrap();
     assert_eq!((module.slot, module.module), (0, 1));
 }
 
 #[test]
-fn unmapped_out_of_range_and_empty_positions_are_absent() {
-    let fake = Shared::new().set(|f| {
-        f.ports.insert(300, (3, 0, 0, 2)); // labelled, but no lanes
-    });
+fn out_of_range_and_empty_positions_are_absent() {
+    let fake = Shared::new();
     for target in [
         MstTarget::Cage(0),
-        MstTarget::Cage(3),
         MstTarget::Cage(66),
+        MstTarget::Cage(1000),
         MstTarget::Cage(65), // unplugged
         MstTarget::Module {
             slot: 0,
@@ -819,9 +888,10 @@ fn a_register_that_stays_in_use_is_busy_and_not_an_unused_port() {
     let fake = Shared::new();
     let mut module = fake.module();
     let mut asic = fake.asic().unwrap();
-    fake.0.borrow_mut().refuse = (1, 1);
+    fake.0.borrow_mut().in_use = Some(PLLP);
     let start = Instant::now();
-    assert_eq!(kind(asic.port(241)), ErrorKind::Busy);
+    assert_eq!(kind(asic.cage_number(0, 0)), ErrorKind::Busy);
+    fake.0.borrow_mut().refuse = (1, 1);
     assert!(start.elapsed() >= FAST.refusal);
     let result = module.write(0x50, 0, 0, 26, &[0]);
     assert_eq!(failure(result), (ErrorKind::Busy, false));

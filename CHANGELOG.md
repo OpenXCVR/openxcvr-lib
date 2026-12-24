@@ -83,6 +83,10 @@ the public Git history are recorded in the initial public snapshot
   NVIDIA's libraries. Only one OpenXCVR process may hold a module open for
   writing; the switch firmware and NVIDIA's own tools are not held off. In C:
   `openxcvr_unified_open_mst`, `_open_mst_transport` and `_read_mst_switch`.
+  The switch gives a cage no number when it is disabled, when the one next to
+  it is split eight ways and takes its ports, and for some seconds when the
+  switch's software restarts. The list then shows it with the number 0, and
+  opening a number that may be one of those is busy, not absent.
   OpenXCVR processes take turns at the mailbox through an `flock` of the
   device node, and one of them clears a semaphore ticket that a killed
   OpenXCVR process left behind. Another tool's ticket is never cleared.

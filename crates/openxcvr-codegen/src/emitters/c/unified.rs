@@ -486,6 +486,10 @@ int32_t openxcvr_unified_open_kmod(uint32_t port, const openxcvr_unified_options
  * printed on the faceplate; when it is 0, slot and module give the ASIC's own numbering,
  * and otherwise they must be 0. The switch firmware keeps managing the module, so its state
  * can change between calls. The handle never writes. read_mst_switch reads no module memory.
+ * It gives every cage. One has the number 0 while the switch gives it none: when it is
+ * disabled, when the one next to it is split eight ways and takes its ports, and for some
+ * seconds when the switch's software restarts. Opening a number that may be one of those
+ * then fails as busy, not as disconnected.
  */
 int32_t openxcvr_unified_read_mst_switch(const char *device, openxcvr_unified_mst_switch **out, openxcvr_unified_error **err);
 void openxcvr_unified_mst_switch_free(openxcvr_unified_mst_switch *value);
