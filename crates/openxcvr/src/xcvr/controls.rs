@@ -17,7 +17,7 @@ use openxcvr_cmis::{
     ops::application::can_provision_unused_lane,
 };
 use openxcvr_core::{
-    field_catalog::AccessKind,
+    field_catalog::{AccessKind, CatalogError},
     fsm::plan_path,
     observation::{evaluate_presence, field_raw_code, prerequisite_raw_code, PresenceOutcome},
     types::management::{Range, Snapshot},
@@ -529,9 +529,9 @@ impl Builder<'_> {
     }
 
     fn require_no_broadcast(&self) -> Planning<()> {
-        // The field does not exist on older editions. Where it exists, no
-        // banked control may proceed without observing broadcast disabled.
-        let entries = catalog::resolve(
+        // Where the field exists, no banked control may proceed without
+        // observing broadcast disabled.
+        let entries = match catalog::resolve(
             self.standard.decoded_revision,
             &FieldQuery {
                 pattern: "bank_broadcast_enable",
@@ -539,9 +539,12 @@ impl Builder<'_> {
                 page: None,
                 bank: 0,
             },
-        )
-        .map_err(pure::input)?;
-        if !entries.is_empty() && self.code(&self.one(&entries)?)? != 0 {
+        ) {
+            // Editions before CMIS 5.2 reserve the bit.
+            Err(CatalogError::NoMatch { .. }) => return Ok(()),
+            entries => entries.map_err(pure::input)?,
+        };
+        if self.code(&self.one(&entries)?)? != 0 {
             return Err(self.unsupported(
                 "Bank broadcast is enabled; this plan requires explicit per-bank writes.",
             ));

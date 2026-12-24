@@ -286,6 +286,29 @@ fn cmis() -> Module {
 }
 
 #[test]
+fn cmis_tx_disable_and_low_power_plan_in_every_edition() {
+    for revision in [0x30, 0x40, 0x50, 0x51, 0x52, 0x53, 0x54] {
+        let mut module = cmis();
+        module.put(0x50, 0, 0, 1, &[revision]);
+        module.put(0x50, 1, 0, 142, &[0]);
+        module.put(0x50, 0x10, 0, 130, &[0x05]);
+        // Byte 26 bit 7 is BankBroadcastEnable from 5.2, and reserved before.
+        module.put(0x50, 0, 0, 26, &[if revision < 0x52 { 0xe8 } else { 0x68 }]);
+        let (module, mut handle) = handle(module);
+        for (lane, on, byte) in [(2, true, 0x07), (1, false, 0x06)] {
+            let plan = handle
+                .plan_tx_disable(ControlLanes::Lane(lane), on)
+                .unwrap_or_else(|e| panic!("CMIS {revision:#04x}: {e}"));
+            assert_writes(&plan, &[((0x50, 0x10, 0, 130), &[byte])]);
+            assert!(plan.check(&module.borrow_mut().apply(&plan)));
+        }
+        handle
+            .plan_low_power(true)
+            .unwrap_or_else(|e| panic!("CMIS {revision:#04x}: {e}"));
+    }
+}
+
+#[test]
 fn cmis_banked_tx_disable_and_low_power() {
     let mut module = cmis();
     module.put(0x50, 0x10, 0, 130, &[5]);
