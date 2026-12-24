@@ -44,7 +44,9 @@
 //!
 //! # Writes and errors
 //!
-//! Opening and probing write nothing to a module. Nothing is replayed. Page and bank
+//! Opening and probing write nothing to a module. Nothing that may have run is replayed.
+//! The ASIC refuses a request while the switch's driver uses the same register; that one ran
+//! nothing, and is made again for a few seconds. Page and bank
 //! selection bytes are refused, because every request carries its own page and bank. A
 //! page or bank that the module does not have is refused too: the module would use page
 //! 00h or bank 0 instead, without an error.
@@ -118,6 +120,10 @@ const PLLP: u16 = 0x504a;
 const PMLP: u16 = 0x5002;
 const PMAOS: u16 = 0x5012;
 const MCIA: u16 = 0x9014;
+/// Operation status of a request that was refused because its register is in use.
+const IN_USE: u8 = 1;
+/// How often such a request is made at least before giving up.
+const ATTEMPTS: u32 = 16;
 
 /// Highest local port number any known Spectrum ASIC uses.
 const LAST_LOCAL_PORT: u16 = 528;
@@ -371,6 +377,8 @@ struct Timing {
     completion: Duration,
     /// How long to wait, after a request overran, for the mailbox to become releasable.
     drain: Duration,
+    /// How long at least to ask again for a register that something else is using.
+    refusal: Duration,
     poll: Duration,
 }
 
@@ -379,6 +387,7 @@ const TIMING: Timing = Timing {
     semaphore: Duration::from_secs(1),
     completion: Duration::from_secs(2),
     drain: Duration::from_secs(3),
+    refusal: Duration::from_secs(5),
     poll: Duration::from_micros(50),
 };
 
@@ -477,7 +486,36 @@ impl<I: MstIoctl> Asic<I> {
     /// Run one register request and return its operation status, zero for success. On
     /// success `payload` holds the reply. A failure of a `Set` is marked uncertain from the
     /// moment execution was requested.
+    ///
+    /// The ASIC refuses a register that is in use, by the switch's own driver for example,
+    /// and runs nothing. Such a request is made again, so that status is never returned.
     fn access(&mut self, register: u16, method: Method, payload: &mut [u8]) -> Result<u8> {
+        let start = Instant::now();
+        let mut pause = self.timing.poll;
+        let mut attempts = 0;
+        loop {
+            attempts += 1;
+            // Among many waiting processes, a few turns can take all of the time.
+            let late = attempts >= ATTEMPTS && start.elapsed() >= self.timing.refusal;
+            match self.request(register, method, payload)? {
+                IN_USE if late => {
+                    return Err(Error::new(
+                        ErrorKind::Busy,
+                        format!(
+                            "the switch or another tool keeps register 0x{register:04x} in use"
+                        ),
+                    ))
+                }
+                // The mailbox is free meanwhile, and the other user gets to finish.
+                IN_USE => thread::sleep(pause),
+                status => return Ok(status),
+            }
+            pause = (pause * 2).min(self.timing.poll * 100);
+        }
+    }
+
+    /// Make one register request, once. `payload` changes only on success.
+    fn request(&mut self, register: u16, method: Method, payload: &mut [u8]) -> Result<u8> {
         let mut buffer = [0u8; BUFFER];
         let length = HEADER + payload.len();
         if length > self.capacity {
@@ -536,8 +574,11 @@ impl<I: MstIoctl> Asic<I> {
                 format!("the ASIC mailbox holds no reply to register 0x{register:04x}"),
             )));
         }
-        payload.copy_from_slice(&frame[HEADER..]);
-        Ok(frame[2] & 0x7f)
+        let status = frame[2] & 0x7f;
+        if status == 0 {
+            payload.copy_from_slice(&frame[HEADER..]);
+        }
+        Ok(status)
     }
 
     fn wait_idle(&mut self) -> Result<u32> {
@@ -1179,7 +1220,6 @@ fn ambiguous(cage: u16) -> Error {
 
 fn operation_error(register: u16, status: u8) -> Error {
     let kind = match status {
-        1 => ErrorKind::Busy,
         2..=6 => ErrorKind::Unsupported,
         _ => ErrorKind::Io,
     };

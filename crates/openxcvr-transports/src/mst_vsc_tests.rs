@@ -16,6 +16,7 @@ const FAST: Timing = Timing {
     semaphore: Duration::from_millis(300),
     completion: Duration::from_millis(50),
     drain: Duration::from_millis(1_000),
+    refusal: Duration::from_millis(300),
     poll: Duration::from_micros(200),
 };
 /// After `completion`, well before `drain` ends.
@@ -59,6 +60,9 @@ struct Fake {
     locked_elsewhere: bool,
     /// Register requests executed.
     requests: usize,
+    /// Refuse this many of every `refuse.1` requests, because the switch's driver is at the
+    /// register. A refusal runs nothing and leaves other bytes in the reply.
+    refuse: (usize, usize),
     semaphore: u32,
     /// Reads of the semaphore after which a foreign owner releases it.
     foreign_release: Option<usize>,
@@ -130,6 +134,7 @@ impl Shared {
             locked: false,
             locked_elsewhere: false,
             requests: 0,
+            refuse: (0, 1),
             semaphore: 0,
             foreign_release: None,
             foreign_next: 0,
@@ -326,7 +331,12 @@ impl Fake {
         let words = (get_u32(&self.mailbox, 16) >> 16 & 0x7ff) as usize - 1;
         assert_eq!(get_u32(&self.mailbox, 16) >> 27, 3);
         let mut payload = self.mailbox[HEADER..HEADER + words * 4].to_vec();
-        let status = self.register((operation >> 16) as u16, method, &mut payload);
+        let status = if self.requests % self.refuse.1 < self.refuse.0 {
+            payload.fill(0xee);
+            1
+        } else {
+            self.register((operation >> 16) as u16, method, &mut payload)
+        };
         self.mailbox[2] = status;
         if !self.no_reply {
             put_u32(&mut self.mailbox, 4, operation | 1 << 15);
@@ -721,6 +731,61 @@ fn rejected_operations_did_not_write_but_internal_failures_may_have() {
         let result = fake.module().write(0x50, 0, 0, 26, &[0]);
         assert_eq!(failure(result), (kind, uncertain));
     }
+}
+
+#[test]
+fn a_register_that_the_switch_is_using_is_asked_again() {
+    // Refusals can meet any request, the ones that find the cage among them.
+    let fake = Shared::new();
+    let cages = fake.asic().unwrap().describe(PathBuf::new()).unwrap().cages;
+    let fake = fake.set(|f| f.refuse = (3, 4));
+    let asic = fake.asic().unwrap();
+    assert_eq!(asic.describe(PathBuf::new()).unwrap().cages, cages);
+    let mut module = fake.module();
+    let mut seen = [0; 100];
+    module.read(0x50, 0, 0, 0, &mut seen).unwrap();
+    let expected: Vec<u8> = (0..100)
+        .map(|i| {
+            fake.0
+                .borrow()
+                .memory
+                .get(&(0x50, 0, 0, i))
+                .copied()
+                .unwrap_or(0)
+        })
+        .collect();
+    assert_eq!(seen[..], expected);
+
+    // A refused write did not run, so it is sent again, and runs once.
+    fake.0.borrow_mut().mcia.clear();
+    module.write(0x50, 0, 0, 26, &[0x5a]).unwrap();
+    assert_eq!(fake.0.borrow().mcia, [(2, 0x50, 0, 0, 26, 1)]);
+    assert_eq!(fake.0.borrow().memory[&(0x50, 0, 0, 26)], 0x5a);
+}
+
+#[test]
+fn slow_turns_do_not_use_up_the_attempts() {
+    // As when many processes wait for the mailbox: few attempts fit into the time limit.
+    let fake = Shared::new();
+    let mut module = fake.module();
+    fake.0.borrow_mut().engine = Engine::Slow(FAST.completion / 2);
+    fake.0.borrow_mut().requests = 0;
+    fake.0.borrow_mut().refuse = (15, 1_000);
+    module.read(0x50, 0, 0, 0, &mut [0]).unwrap();
+}
+
+#[test]
+fn a_register_that_stays_in_use_is_busy_and_not_an_unused_port() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    let mut asic = fake.asic().unwrap();
+    fake.0.borrow_mut().refuse = (1, 1);
+    let start = Instant::now();
+    assert_eq!(kind(asic.port(241)), ErrorKind::Busy);
+    assert!(start.elapsed() >= FAST.refusal);
+    let result = module.write(0x50, 0, 0, 26, &[0]);
+    assert_eq!(failure(result), (ErrorKind::Busy, false));
+    assert_eq!(fake.semaphore(), 0);
 }
 
 #[test]
