@@ -375,7 +375,7 @@ impl Fake {
                     p[3] = *oper;
                     p[6] = *error;
                 }
-                None => return 7,
+                None => return 4,
             },
             (MCIA, 148) => return self.mcia(method, p),
             _ => return 4,
@@ -704,7 +704,7 @@ fn module_statuses_name_the_condition_and_whether_a_write_may_have_landed() {
     for (status, kind, uncertain) in [
         (1, ErrorKind::Nack, true),
         (2, ErrorKind::Unsupported, false),
-        (3, ErrorKind::Disconnected, false),
+        (3, ErrorKind::Io, false),
         (9, ErrorKind::Nack, true),
         (16, ErrorKind::PermissionDenied, false),
         (77, ErrorKind::Io, true),
@@ -718,6 +718,46 @@ fn module_statuses_name_the_condition_and_whether_a_write_may_have_landed() {
         assert_eq!(failure(module.probe()), (kind, false));
         assert_eq!(fake.semaphore(), 0);
     }
+}
+
+#[test]
+fn only_an_unplugged_cage_is_called_empty() {
+    // For minutes after a start or a reset the switch answers for a module that it is still
+    // initializing as if the cage were empty.
+    for (state, kind, says) in [
+        ((2, 0), ErrorKind::Disconnected, "the cage is empty"),
+        ((0, 0), ErrorKind::Busy, "still initializing"),
+        ((1, 0), ErrorKind::Io, "does not reach"),
+        ((3, 7), ErrorKind::Io, "does not reach"),
+        ((5, 0), ErrorKind::Io, "does not reach"),
+    ] {
+        let fake = Shared::new();
+        let mut module = fake.module();
+        fake.clone().set(|f| {
+            f.states.insert((0, 0), state);
+            f.mcia_status = 3;
+        });
+        for result in [
+            module.read(0x50, 0, 0, 0, &mut [0]),
+            module.write(0x50, 0, 0, 26, &[0]),
+        ] {
+            let error = result.unwrap_err();
+            let inner = classify::transport_failure(&error).unwrap();
+            assert_eq!((inner.kind, inner.write_may_have_applied), (kind, false));
+            assert!(inner.detail.contains(says), "{}", inner.detail);
+        }
+    }
+
+    // A question about the state that fails does not take the place of the first answer: as
+    // `Unsupported` it would pass for a bank that the module does not have.
+    let fake = Shared::new();
+    let mut module = fake.module();
+    fake.clone().set(|f| {
+        f.states.remove(&(0, 0));
+        f.mcia_status = 3;
+    });
+    let result = module.read(0x50, 0, 0, 0, &mut [0]);
+    assert_eq!(failure(result), (ErrorKind::Io, false));
 }
 
 #[test]
@@ -803,7 +843,7 @@ fn a_partly_written_transfer_is_uncertain_and_says_how_far_it_got() {
     // The failed page check came before the write, so nothing was written.
     let fake = Shared::new().set(|f| f.mcia_limit = 0);
     let result = fake.module().write(0x50, 0x20, 1, 128, &[7; 100]);
-    assert_eq!(failure(result), (ErrorKind::Disconnected, false));
+    assert_eq!(failure(result), (ErrorKind::Io, false));
 }
 
 #[test]

@@ -258,6 +258,9 @@ the public Git history are recorded in the initial public snapshot
   and a write went to another page or bank and read back as correct. An SN5600
   selects bank 0 for every bank number: an 800ZR module's 15 applications of bank 0
   were listed four times, as applications 1 to 60.
+- A transfer to a module that a Spectrum switch is still initializing fails with `Busy`
+  and says so. It failed with `Disconnected` and "the cage is empty", because the switch
+  answers both the same way, for minutes after a start or a module reset.
 - A bank that a live transport refuses as `Unsupported` is a gap in the source, as it
   is in a capture. The application list that needs it is not supplied, and its error
   says where the list breaks off. The other values of the area are returned.

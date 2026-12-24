@@ -167,6 +167,7 @@ impl MstCage {
     }
 }
 
+const INITIALIZING: u8 = 0;
 const UNPLUGGED: u8 = 2;
 
 /// One switch ASIC and its cages.
@@ -943,7 +944,22 @@ impl<I: MstIoctl> Module<I> {
                 false,
                 "the switch does not support this module type",
             ),
-            3 => (ErrorKind::Disconnected, false, "the cage is empty"),
+            // Also the answer for a module that the switch is still initializing, which takes
+            // minutes for some.
+            3 => match self.asic.cage_state(self.slot, self.module) {
+                Ok((UNPLUGGED, _)) => (ErrorKind::Disconnected, false, "the cage is empty"),
+                Ok((INITIALIZING, _)) => (
+                    ErrorKind::Busy,
+                    false,
+                    "the switch is still initializing this module; it can take minutes after \
+                     the switch starts or the module is reset",
+                ),
+                _ => (
+                    ErrorKind::Io,
+                    false,
+                    "the switch does not reach this module",
+                ),
+            },
             9 => (ErrorKind::Nack, true, "the module's I2C bus failed"),
             16 => (
                 ErrorKind::PermissionDenied,
