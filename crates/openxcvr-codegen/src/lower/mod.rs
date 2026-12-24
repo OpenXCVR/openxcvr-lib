@@ -774,65 +774,6 @@ pub fn derive_rows(
     Ok(rows)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_fraction_decimal_and_prefixed_units() {
-        assert_eq!(parse_lsb("1/256 degC").unwrap(), (1, 256, "Celsius", None));
-        assert_eq!(parse_lsb("1/256 deg C").unwrap(), (1, 256, "Celsius", None));
-        assert_eq!(parse_lsb("100 uV").unwrap(), (1, 10_000, "Volt", None));
-        assert_eq!(parse_lsb("0.1 uW").unwrap(), (1, 10_000_000, "Watt", None));
-        assert_eq!(parse_lsb("2 uA").unwrap(), (1, 500_000, "Ampere", None));
-        assert_eq!(parse_lsb("0.25 W").unwrap(), (1, 4, "Watt", None));
-        assert_eq!(
-            parse_lsb("0.001 GHz").unwrap(),
-            (1_000_000, 1, "Hertz", None)
-        );
-        assert_eq!(
-            parse_lsb("0.01 dBm").unwrap(),
-            (1, 100, "DecibelMilliwatt", None)
-        );
-        assert_eq!(
-            parse_lsb("1 ns").unwrap(),
-            (1, 1_000_000_000, "Second", None)
-        );
-        assert_eq!(parse_lsb("10 m").unwrap(), (10, 1, "Meter", None));
-        assert_eq!(parse_lsb("1 ms").unwrap(), (1, 1_000, "Second", None));
-        assert_eq!(
-            parse_lsb("250 MBd").unwrap(),
-            (250_000_000, 1, "Baud", None)
-        );
-    }
-
-    #[test]
-    fn preserves_caveats_and_counts() {
-        let (num, den, unit, note) =
-            parse_lsb("2 uA times TxBiasCurrentScalingFactor (Page 01h:160)").unwrap();
-        assert_eq!((num, den, unit), (1, 500_000, "Ampere"));
-        assert_eq!(
-            note.as_deref(),
-            Some("times TxBiasCurrentScalingFactor (Page 01h:160)")
-        );
-        let (num, den, unit, note) = parse_lsb("repetitions (0=stop, 7=continuous)").unwrap();
-        assert_eq!((num, den, unit), (1, 1, "Count"));
-        assert_eq!(note.as_deref(), Some("repetitions (0=stop, 7=continuous)"));
-    }
-
-    #[test]
-    fn unknown_unit_fails_loud() {
-        assert!(parse_lsb("3 apples").is_err());
-    }
-
-    #[test]
-    fn u64be_catalog_kind_is_big_endian() {
-        use crate::ir::pages::FieldType;
-        assert_eq!(FieldType::U64Be.catalog_kind_name(), "U64Be");
-        assert_eq!(FieldType::U64Le.catalog_kind_name(), "U64Le");
-    }
-}
-
 /// Derive page metadata at every decoded revision. Reference widths and
 /// applicability are resolved here, never guessed by the runtime.
 pub fn derive_pages(
@@ -1003,5 +944,64 @@ fn applicable_presence(p: EmittedPresence, rev: Rev) -> EmittedPresence {
                 .collect(),
         ),
         p => p,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_fraction_decimal_and_prefixed_units() {
+        assert_eq!(parse_lsb("1/256 degC").unwrap(), (1, 256, "Celsius", None));
+        assert_eq!(parse_lsb("1/256 deg C").unwrap(), (1, 256, "Celsius", None));
+        assert_eq!(parse_lsb("100 uV").unwrap(), (1, 10_000, "Volt", None));
+        assert_eq!(parse_lsb("0.1 uW").unwrap(), (1, 10_000_000, "Watt", None));
+        assert_eq!(parse_lsb("2 uA").unwrap(), (1, 500_000, "Ampere", None));
+        assert_eq!(parse_lsb("0.25 W").unwrap(), (1, 4, "Watt", None));
+        assert_eq!(
+            parse_lsb("0.001 GHz").unwrap(),
+            (1_000_000, 1, "Hertz", None)
+        );
+        assert_eq!(
+            parse_lsb("0.01 dBm").unwrap(),
+            (1, 100, "DecibelMilliwatt", None)
+        );
+        assert_eq!(
+            parse_lsb("1 ns").unwrap(),
+            (1, 1_000_000_000, "Second", None)
+        );
+        assert_eq!(parse_lsb("10 m").unwrap(), (10, 1, "Meter", None));
+        assert_eq!(parse_lsb("1 ms").unwrap(), (1, 1_000, "Second", None));
+        assert_eq!(
+            parse_lsb("250 MBd").unwrap(),
+            (250_000_000, 1, "Baud", None)
+        );
+    }
+
+    #[test]
+    fn preserves_caveats_and_counts() {
+        let (num, den, unit, note) =
+            parse_lsb("2 uA times TxBiasCurrentScalingFactor (Page 01h:160)").unwrap();
+        assert_eq!((num, den, unit), (1, 500_000, "Ampere"));
+        assert_eq!(
+            note.as_deref(),
+            Some("times TxBiasCurrentScalingFactor (Page 01h:160)")
+        );
+        let (num, den, unit, note) = parse_lsb("repetitions (0=stop, 7=continuous)").unwrap();
+        assert_eq!((num, den, unit), (1, 1, "Count"));
+        assert_eq!(note.as_deref(), Some("repetitions (0=stop, 7=continuous)"));
+    }
+
+    #[test]
+    fn unknown_unit_fails_loud() {
+        assert!(parse_lsb("3 apples").is_err());
+    }
+
+    #[test]
+    fn u64be_catalog_kind_is_big_endian() {
+        use crate::ir::pages::FieldType;
+        assert_eq!(FieldType::U64Be.catalog_kind_name(), "U64Be");
+        assert_eq!(FieldType::U64Le.catalog_kind_name(), "U64Le");
     }
 }
