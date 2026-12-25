@@ -17,6 +17,7 @@ const FAST: Timing = Timing {
     completion: Duration::from_millis(50),
     drain: Duration::from_millis(1_000),
     refusal: Duration::from_millis(300),
+    pause: Duration::from_millis(100),
     poll: Duration::from_micros(200),
 };
 /// After `completion`, well before `drain` ends.
@@ -70,6 +71,9 @@ struct Fake {
     /// A module, and a port that the switch calls its first but that is another's.
     taken: Option<(u8, u16)>,
     semaphore: u32,
+    /// The last access to the ASIC, and how long ago it was when the host lock was dropped.
+    accessed: Instant,
+    quiet: Duration,
     /// Reads of the semaphore after which a foreign owner releases it.
     foreign_release: Option<usize>,
     /// The ticket that then takes its place.
@@ -153,6 +157,8 @@ impl Shared {
             in_use: None,
             taken: None,
             semaphore: 0,
+            accessed: Instant::now(),
+            quiet: Duration::ZERO,
             foreign_release: None,
             foreign_next: 0,
             changing: false,
@@ -195,7 +201,10 @@ impl Shared {
 
 impl MstIoctl for Shared {
     fn ioctl(&mut self, request: u32, arg: &mut [u32]) -> io::Result<()> {
-        self.0.borrow_mut().ioctl(request, arg)
+        let mut fake = self.0.borrow_mut();
+        let result = fake.ioctl(request, arg);
+        fake.accessed = Instant::now();
+        result
     }
 
     fn try_lock(&mut self) -> io::Result<bool> {
@@ -207,7 +216,9 @@ impl MstIoctl for Shared {
     }
 
     fn unlock(&mut self) {
-        self.0.borrow_mut().locked = false;
+        let mut fake = self.0.borrow_mut();
+        fake.locked = false;
+        fake.quiet = fake.accessed.elapsed();
     }
 }
 
@@ -945,6 +956,37 @@ fn waits_for_another_owner_and_never_clears_its_ticket() {
     assert!(classify::is_retryable(&err));
     assert!(err.to_string().contains("0x00001234"), "{err}");
     assert_eq!(fake.semaphore(), 0x1234);
+}
+
+#[test]
+fn leaves_the_mailbox_alone_after_a_request_for_tools_that_only_try_now_and_then() {
+    let fake = Shared::new();
+    let mut module = fake.module();
+    let held = FAST.completion / 2;
+    fake.0.borrow_mut().engine = Engine::Slow(held);
+    let start = Instant::now();
+    module.read(0x50, 0, 0, 0, &mut [0]).unwrap();
+    let quiet = fake.0.borrow().quiet;
+    assert_eq!(fake.semaphore(), 0);
+    assert!(quiet >= held / HELD_PER_FREE, "{quiet:?} after {held:?}");
+    assert!(start.elapsed() >= held + quiet);
+
+    // Not for as long after a request that overran.
+    fake.0.borrow_mut().engine = Engine::Slow(LATE);
+    module.read(0x50, 0, 0, 0, &mut [0]).unwrap_err();
+    let quiet = fake.0.borrow().quiet;
+    assert_eq!(fake.semaphore(), 0);
+    assert!(
+        (FAST.pause..LATE / HELD_PER_FREE).contains(&quiet),
+        "{quiet:?}"
+    );
+
+    // And not while the mailbox is still locked, when nobody else could use it.
+    fake.0.borrow_mut().engine = Engine::Wedged;
+    module.read(0x50, 0, 0, 0, &mut [0]).unwrap_err();
+    let quiet = fake.0.borrow().quiet;
+    assert_ne!(fake.semaphore(), 0);
+    assert!(quiet < FAST.pause, "{quiet:?}");
 }
 
 #[test]

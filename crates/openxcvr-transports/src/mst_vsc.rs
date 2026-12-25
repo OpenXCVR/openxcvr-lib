@@ -35,6 +35,11 @@
 //! stays: releasing a mailbox that is still executing could corrupt the next owner's request.
 //! A process with other threads should not exit while one of them is in a call here.
 //!
+//! No other tool can queue for the semaphore: each tries now and then, NVIDIA's up to 49 ms
+//! apart, and gets in only if the mailbox is free at that moment. So OpenXCVR stays away
+//! from it after every request, for half the time that the request held it but no more than
+//! 20 ms.
+//!
 //! OpenXCVR processes first take turns on an `flock` of the device node. That keeps the
 //! waiting ones from polling the ASIC, which slows the owner down, and the kernel drops the
 //! lock however its owner ends. So the holder of the lock that finds an OpenXCVR ticket on
@@ -85,6 +90,9 @@ pub const MCIA_MAX: usize = 48;
 /// SFF-8472 `A2h` in 7-bit form, as accepted by [`crate::eeprom_file`].
 const I2C_ADDR_DIAG_7BIT: u8 = 0x51;
 
+/// After a request OpenXCVR leaves the mailbox alone for the time that the request held it,
+/// divided by this.
+const HELD_PER_FREE: u32 = 2;
 /// Marks a semaphore ticket as OpenXCVR's. NVIDIA's tools use the bare process ID.
 const OPENXCVR_TICKET: u32 = 1 << 30;
 
@@ -382,6 +390,8 @@ struct Timing {
     drain: Duration,
     /// How long at least to ask again for a register that something else is using.
     refusal: Duration,
+    /// How long at most to leave the mailbox alone after a request.
+    pause: Duration,
     poll: Duration,
 }
 
@@ -391,6 +401,7 @@ const TIMING: Timing = Timing {
     completion: Duration::from_secs(2),
     drain: Duration::from_secs(3),
     refusal: Duration::from_secs(5),
+    pause: Duration::from_millis(20),
     poll: Duration::from_micros(50),
 };
 
@@ -756,6 +767,8 @@ struct Held<'a, I: MstIoctl> {
     signals: Option<SignalsBlocked>,
     /// Whether the ASIC may hold the ticket.
     claimed: bool,
+    /// When this process got the ticket.
+    since: Option<Instant>,
     _turn: MutexGuard<'static, ()>,
 }
 
@@ -765,6 +778,7 @@ impl<'a, I: MstIoctl> Held<'a, I> {
             asic,
             signals: None,
             claimed: false,
+            since: None,
             _turn: TURN.lock().unwrap_or_else(PoisonError::into_inner),
         };
         held.take_turn()?;
@@ -810,6 +824,7 @@ impl<'a, I: MstIoctl> Held<'a, I> {
                 self.asic.write4(AS_SEMAPHORE, 0, ticket())?;
                 owner = self.asic.read4(AS_SEMAPHORE, 0)?;
                 if owner == ticket() {
+                    self.since = Some(Instant::now());
                     return Ok(());
                 }
                 self.claimed = false;
@@ -857,13 +872,22 @@ impl<'a, I: MstIoctl> Held<'a, I> {
 impl<I: MstIoctl> Drop for Held<'_, I> {
     fn drop(&mut self) {
         let start = Instant::now();
-        while self.claimed
-            && !matches!(self.release(), Ok(true))
-            && start.elapsed() < self.asic.timing.drain
-        {
-            thread::sleep(self.asic.timing.poll);
+        let mut free = !self.claimed;
+        while !free {
+            free = matches!(self.release(), Ok(true));
+            if start.elapsed() >= self.asic.timing.drain {
+                break;
+            }
+            if !free {
+                thread::sleep(self.asic.timing.poll);
+            }
         }
         if self.signals.is_some() {
+            // Before the next OpenXCVR process gets its turn, or it would fill the pause.
+            if let (true, Some(since)) = (free, self.since) {
+                let pause = since.elapsed() / HELD_PER_FREE;
+                thread::sleep(pause.min(self.asic.timing.pause));
+            }
             self.asic.io.unlock();
         }
     }

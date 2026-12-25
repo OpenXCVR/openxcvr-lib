@@ -90,6 +90,9 @@ the public Git history are recorded in the initial public snapshot
   OpenXCVR processes take turns at the mailbox through an `flock` of the
   device node, and one of them clears a semaphore ticket that a killed
   OpenXCVR process left behind. Another tool's ticket is never cleared.
+  After each request they leave the mailbox alone for half the time that the
+  request held it, at most 20 ms, because NVIDIA's tools only try now and then
+  to get it.
 - `xcvr::apply_control`, `apply_application_select` and `run_cdb` carry out
   one plan on a caller's transport when called, never repeat a write, and
   report what the module then showed. A control whose registers do not hold
