@@ -50,6 +50,8 @@ struct Fake {
     unused: std::ops::Range<u8>,
     /// (slot, module) to (oper_status, error_type).
     states: HashMap<(u8, u8), (u8, u8)>,
+    /// Local port to the code and the words of its troubleshooting page.
+    troubles: HashMap<u16, (u16, &'static [u8])>,
     /// (device, page, bank, offset) to byte. Lower memory uses page and bank zero.
     memory: HashMap<(u8, u8, u8, u8), u8>,
     mcia_status: u8,
@@ -147,6 +149,7 @@ impl Shared {
             ports,
             unused: 0..0,
             states,
+            troubles: HashMap::new(),
             memory,
             mcia_status: 0,
             mcia_limit: usize::MAX,
@@ -421,6 +424,18 @@ impl Fake {
                 }
                 None => return 7,
             },
+            (PDDR, 128) => {
+                assert_eq!((p[4], p[5], p[6], p[7]), (0, 0, 0, 1), "page");
+                assert_eq!(get_u32(p, 8), 0, "the switch's own codes");
+                let Some((code, words)) = self.troubles.get(&port) else {
+                    return 4;
+                };
+                p[14..16].copy_from_slice(&code.to_be_bytes());
+                p[20..20 + words.len()].copy_from_slice(words);
+                if let Some((_, new)) = self.moves.take_if(|(moving, _)| *moving == port) {
+                    self.ports.insert(port, new);
+                }
+            }
             (PMAOS, 16) => match self.states.get(&(p[0] & 0xf, p[1])) {
                 Some((oper, error)) => {
                     p[3] = *oper;
@@ -555,6 +570,88 @@ fn describes_every_cage_with_its_state() {
     assert_eq!(of(1), (0, 1, 1, 0, true));
     assert_eq!(of(64), (0, 64, 2, 0, false));
     assert!(fake.0.borrow().mcia.is_empty());
+}
+
+#[test]
+fn tells_the_error_of_a_module_in_the_words_of_the_switch() {
+    // What an SN5600 has there: old bytes follow the end of the text.
+    const SHORTED: &[u8] = b"Shorted cable\0\0\0erved\0";
+    let text = |set: &dyn Fn(&mut Fake)| {
+        let fake = Shared::new().set(|f| {
+            f.states.insert((0, 0), (3, 0));
+            f.troubles.insert(241, (1031, SHORTED));
+            // The switch has words for a healthy module and an empty cage too.
+            f.troubles.insert(245, (57, b"signal not detected"));
+            f.troubles.insert(1, (1024, b"Cable is unplugged"));
+            set(f);
+        });
+        let cages = cages(&fake);
+        assert!(cages.iter().skip(1).all(|c| c.error_text.is_none()));
+        (cages[0].cage, cages[0].error_text.clone())
+    };
+    assert_eq!(text(&|_| ()), (1, Some("Shorted cable".into())));
+    let full = [b'x'; 108];
+    let full: &'static [u8] = Box::leak(Box::new(full));
+    let whole = text(&|f| {
+        f.troubles.insert(241, (1031, full));
+    });
+    assert_eq!(whole.1.map(|t| t.len()), Some(108));
+
+    // The port is down by command, the cage is said to be empty, or there is no text.
+    for (code, words) in [
+        (1, &b"Closed by command"[..]),
+        (1024, b"Cable is unplugged"),
+        (1031, b""),
+    ] {
+        let none = text(&|f| {
+            f.troubles.insert(241, (code, words));
+        });
+        assert_eq!(none, (1, None), "{code}");
+    }
+    // This firmware does not have the register.
+    assert_eq!(
+        text(&|f| {
+            f.troubles.remove(&241);
+        }),
+        (1, None)
+    );
+    // The port went to the next cage, and its text with it.
+    let fake = Shared::new().set(|f| {
+        f.troubles.insert(241, (1031, SHORTED));
+        f.moves = Some((241, (2, 1, 0, 1)));
+    });
+    let mut asic = fake.asic().unwrap();
+    assert_eq!(asic.error_text(0, 0).unwrap(), None);
+}
+
+#[test]
+fn a_failed_transfer_gives_the_error_that_the_switch_reports_for_the_module() {
+    let failed = |method: Method, state| {
+        let fake = Shared::new().set(|f| {
+            f.states.insert((0, 0), state);
+            f.troubles.insert(241, (1031, b"Shorted cable"));
+            f.mcia_status = 9;
+        });
+        let mut module = fake.module();
+        let at = Address {
+            device: 0x50,
+            page: 0,
+            bank: 0,
+            offset: 30,
+        };
+        module.mcia(method, at, &mut [0]).unwrap_err()
+    };
+    for method in [Method::Get, Method::Set] {
+        let error = failed(method, (3, 0));
+        assert_eq!(error.kind, ErrorKind::Nack);
+        assert_eq!(error.write_may_have_applied, method == Method::Set);
+        assert_eq!(
+            error.detail,
+            "the module's I2C bus failed (MCIA status 9); the switch says: Shorted cable"
+        );
+        let error = failed(method, (1, 0));
+        assert_eq!(error.detail, "the module's I2C bus failed (MCIA status 9)");
+    }
 }
 
 #[test]

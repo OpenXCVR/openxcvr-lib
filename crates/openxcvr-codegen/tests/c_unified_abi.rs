@@ -444,6 +444,7 @@ const EXPECTED_STRUCTS: &[(&str, &[(&str, &str)])] = &[
         ("size_t", "size"), ("uint32_t", "version"), ("openxcvr_unified_text", "device"),
         ("openxcvr_unified_text", "chip"), ("openxcvr_unified_text", "firmware"), ("openxcvr_unified_text", "psid"),
         ("const openxcvr_unified_mst_cage *", "cages"), ("size_t", "cage_count"),
+        ("const openxcvr_unified_text *", "error_texts"),
     ]),
     (
         "openxcvr_unified_media",

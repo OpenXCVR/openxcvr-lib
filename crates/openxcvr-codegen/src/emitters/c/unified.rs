@@ -431,6 +431,7 @@ pub struct openxcvr_unified_transport {
             layout("error_type", Ty::U8),
         ],
     )?;
+    abi.c.push_str("/* error_texts has one entry per cage, in the same order: the switch's own words for the\n * error of the module, or a NULL data pointer when it has none. */\n");
     abi.structure(
         "mst_switch",
         vec![
@@ -442,6 +443,7 @@ pub struct openxcvr_unified_transport {
             layout("psid", text()),
             layout("cages", pointer(named("mst_cage"))),
             layout("cage_count", Ty::Size),
+            layout("error_texts", pointer(text())),
         ],
     )?;
     abi.constant("MST_SWITCH_VERSION", 1, true);

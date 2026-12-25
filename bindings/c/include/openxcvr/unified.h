@@ -1665,6 +1665,8 @@ typedef struct openxcvr_unified_mst_cage {
     uint8_t error_type;
 } openxcvr_unified_mst_cage;
 
+/* error_texts has one entry per cage, in the same order: the switch's own words for the
+ * error of the module, or a NULL data pointer when it has none. */
 typedef struct openxcvr_unified_mst_switch {
     size_t size;
     uint32_t version;
@@ -1674,6 +1676,7 @@ typedef struct openxcvr_unified_mst_switch {
     openxcvr_unified_text psid;
     const openxcvr_unified_mst_cage * cages;
     size_t cage_count;
+    const openxcvr_unified_text * error_texts;
 } openxcvr_unified_mst_switch;
 
 #define OPENXCVR_UNIFIED_MST_SWITCH_VERSION 1

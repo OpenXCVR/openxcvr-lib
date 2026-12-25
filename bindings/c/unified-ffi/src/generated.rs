@@ -2120,6 +2120,7 @@ pub struct openxcvr_unified_mst_switch {
     pub r#psid: openxcvr_unified_text,
     pub r#cages: *const openxcvr_unified_mst_cage,
     pub r#cage_count: usize,
+    pub r#error_texts: *const openxcvr_unified_text,
 }
 
 pub const OPENXCVR_UNIFIED_MST_SWITCH_VERSION: u32 = 1;

@@ -127,6 +127,7 @@ const PLLP: u16 = 0x504a;
 const PMLP: u16 = 0x5002;
 const PMTDB: u16 = 0x501a;
 const PMAOS: u16 = 0x5012;
+const PDDR: u16 = 0x5031;
 const MCIA: u16 = 0x9014;
 /// Operation status of a request that was refused because its register is in use.
 const IN_USE: u8 = 1;
@@ -150,7 +151,7 @@ pub enum MstTarget {
 }
 
 /// What the ASIC reports about one cage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MstCage {
     /// The number printed on the faceplate, or zero while the switch gives it none: when the
     /// cage is disabled, when the one next to it is split eight ways and takes its ports, and
@@ -165,6 +166,10 @@ pub struct MstCage {
     pub oper_status: u8,
     /// `PMAOS.error_type`, meaningful when `oper_status` is 3.
     pub error_type: u8,
+    /// The switch's own words for the error, for example `Shorted cable`. Some firmware
+    /// tells different errors apart only here. The switch keeps them with the port, so there
+    /// are none for a cage without a number or for a port that is down by command.
+    pub error_text: Option<String>,
 }
 
 impl MstCage {
@@ -178,6 +183,7 @@ impl MstCage {
 
 const INITIALIZING: u8 = 0;
 const UNPLUGGED: u8 = 2;
+const FAULTED: u8 = 3;
 
 /// One switch ASIC and its cages.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -628,6 +634,11 @@ impl<I: MstIoctl> Asic<I> {
     /// module, but that port has a number only while it is in use, and it can belong to the
     /// cage next to it, when that is split eight ways.
     fn cage_number(&mut self, slot: u8, module: u8) -> Result<Option<u16>> {
+        Ok(self.cage_port(slot, module)?.map(|(number, _)| number))
+    }
+
+    /// The faceplate number of a module's cage, and the port that has it.
+    fn cage_port(&mut self, slot: u8, module: u8) -> Result<Option<(u16, u16)>> {
         let mut pmtdb = [0u8; 64];
         // One port of one lane, which modules of every size have.
         put_u32(
@@ -640,19 +651,46 @@ impl<I: MstIoctl> Asic<I> {
         if pmtdb[3] & 0xf != 0 || port == 0 {
             return Ok(None);
         }
-        let number = self.port_number(port)?;
+        let Some(number) = self.port_number(port)? else {
+            return Ok(None);
+        };
         let mut pmlp = [0u8; 64];
-        if number.is_none() || !self.port_register(PMLP, port, &mut pmlp)? {
+        if !self.port_register(PMLP, port, &mut pmlp)? {
             return Ok(None);
         }
         let lane = get_u32(&pmlp, 4);
         let its_own = pmlp[3] != 0 && ((lane >> 8 & 0xf) as u8, lane as u8) == (slot, module);
         // A port can go from one cage to the next between two requests. The number belongs to
         // the owner just read only if the port still has it.
-        if !its_own || self.port_number(port)? != number {
+        if !its_own || self.port_number(port)? != Some(number) {
             return Ok(None);
         }
-        Ok(number)
+        Ok(Some((number, port)))
+    }
+
+    /// The switch's own words for the error of a module that it reports one for.
+    fn error_text(&mut self, slot: u8, module: u8) -> Result<Option<String>> {
+        let Some(owner) = self.cage_port(slot, module)? else {
+            return Ok(None);
+        };
+        // The troubleshooting page, by the switch's own codes. The register is longer, but
+        // would then not fit the mailbox.
+        let mut pddr = [0u8; 128];
+        put_u32(&mut pddr, 0, port_word(owner.1));
+        pddr[7] = 1;
+        let known = self.access(PDDR, Method::Get, &mut pddr)? == 0;
+        // Codes up to 1024 are about the link, or say that the cage is empty.
+        if !known || get_u32(&pddr, 0x0c) & 0xffff <= 1024 {
+            return Ok(None);
+        }
+        let text: String = pddr[0x14..]
+            .iter()
+            .take_while(|b| (b' '..=b'~').contains(*b))
+            .map(|b| char::from(*b))
+            .collect();
+        // The port may have gone to another cage meanwhile.
+        let its_own = self.cage_port(slot, module)? == Some(owner);
+        Ok((its_own && !text.is_empty()).then_some(text))
     }
 
     /// The faceplate number of a local port, if it has one.
@@ -741,12 +779,18 @@ impl<I: MstIoctl> Asic<I> {
         let mut cages = Vec::new();
         for (number, (slot, module)) in self.cages()? {
             let (oper_status, error_type) = self.cage_state(slot, module)?;
+            let error_text = if oper_status == FAULTED {
+                self.error_text(slot, module)?
+            } else {
+                None
+            };
             cages.push(MstCage {
                 cage: number.unwrap_or(0),
                 slot,
                 module,
                 oper_status,
                 error_type,
+                error_text,
             });
         }
         cages.sort_by_key(|c| (c.cage == 0, c.cage, c.slot, c.module));
@@ -1025,7 +1069,13 @@ impl<I: MstIoctl> Module<I> {
             ),
             _ => (ErrorKind::Io, true, "the switch reported an unknown status"),
         };
-        let error = Error::new(kind, format!("{reason} (MCIA status {})", mcia[3]));
+        let mut error = Error::new(kind, format!("{reason} (MCIA status {})", mcia[3]));
+        // The switch may know why. Not finding out does not change what happened.
+        if let Ok((FAULTED, _)) = self.asic.cage_state(self.slot, self.module) {
+            if let Ok(Some(text)) = self.asic.error_text(self.slot, self.module) {
+                error.detail.push_str(&format!("; the switch says: {text}"));
+            }
+        }
         Err(if method == Method::Set && started {
             error.uncertain()
         } else {

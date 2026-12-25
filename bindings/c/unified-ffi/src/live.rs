@@ -30,6 +30,7 @@ mod mst {
     struct OwnedSwitch {
         owned: Owned<openxcvr_unified_mst_switch>,
         cages: Box<[openxcvr_unified_mst_cage]>,
+        error_texts: Box<[openxcvr_unified_text]>,
     }
 
     unsafe fn device<'a>(path: *const c_char) -> Result<Option<&'a Path>> {
@@ -74,12 +75,27 @@ mod mst {
             psid: absent,
             cages: cages.as_ptr(),
             cage_count: cages.len(),
+            error_texts: ptr::null(),
         });
         owned.public.device = owned.text(&switch.device.to_string_lossy());
         owned.public.chip = owned.text(switch.chip);
         owned.public.firmware = owned.text(&switch.firmware);
         owned.public.psid = owned.text(&switch.psid);
-        Ok(Box::into_raw(Box::new(OwnedSwitch { owned, cages })).cast())
+        let error_texts: Box<[_]> = switch
+            .cages
+            .iter()
+            .map(|cage| match &cage.error_text {
+                Some(text) => owned.text(text),
+                None => absent,
+            })
+            .collect();
+        owned.public.error_texts = error_texts.as_ptr();
+        Ok(Box::into_raw(Box::new(OwnedSwitch {
+            owned,
+            cages,
+            error_texts,
+        }))
+        .cast())
     }
 
     pub(super) unsafe fn free(p: *mut openxcvr_unified_mst_switch) {
