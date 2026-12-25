@@ -168,7 +168,8 @@ pub struct MstCage {
     pub error_type: u8,
     /// The switch's own words for the error, for example `Shorted cable`. Some firmware
     /// tells different errors apart only here. The switch keeps them with the port, so there
-    /// are none for a cage without a number or for a port that is down by command.
+    /// are none for a cage without a number or for a port that is down by command. There are
+    /// also none when reading them failed.
     pub error_text: Option<String>,
 }
 
@@ -780,7 +781,8 @@ impl<I: MstIoctl> Asic<I> {
         for (number, (slot, module)) in self.cages()? {
             let (oper_status, error_type) = self.cage_state(slot, module)?;
             let error_text = if oper_status == FAULTED {
-                self.error_text(slot, module)?
+                // Not finding out why is no reason to withhold the list.
+                self.error_text(slot, module).ok().flatten()
             } else {
                 None
             };
@@ -1032,13 +1034,14 @@ impl<I: MstIoctl> Module<I> {
                 error
             });
         }
-        let (kind, started, reason) = match mcia[3] {
-            0 => {
-                if method == Method::Get {
-                    data.copy_from_slice(&mcia[bytes]);
-                }
-                return Ok(());
+        if mcia[3] == 0 {
+            if method == Method::Get {
+                data.copy_from_slice(&mcia[bytes]);
             }
+            return Ok(());
+        }
+        let state = self.asic.cage_state(self.slot, self.module).map(|s| s.0);
+        let (kind, started, reason) = match mcia[3] {
             1 => (ErrorKind::Nack, true, "the module did not respond"),
             2 => (
                 ErrorKind::Unsupported,
@@ -1047,9 +1050,9 @@ impl<I: MstIoctl> Module<I> {
             ),
             // Also the answer for a module that the switch is still initializing, which takes
             // minutes for some.
-            3 => match self.asic.cage_state(self.slot, self.module) {
-                Ok((UNPLUGGED, _)) => (ErrorKind::Disconnected, false, "the cage is empty"),
-                Ok((INITIALIZING, _)) => (
+            3 => match state {
+                Ok(UNPLUGGED) => (ErrorKind::Disconnected, false, "the cage is empty"),
+                Ok(INITIALIZING) => (
                     ErrorKind::Busy,
                     false,
                     "the switch is still initializing this module; it can take minutes after \
@@ -1071,7 +1074,7 @@ impl<I: MstIoctl> Module<I> {
         };
         let mut error = Error::new(kind, format!("{reason} (MCIA status {})", mcia[3]));
         // The switch may know why. Not finding out does not change what happened.
-        if let Ok((FAULTED, _)) = self.asic.cage_state(self.slot, self.module) {
+        if let Ok(FAULTED) = state {
             if let Ok(Some(text)) = self.asic.error_text(self.slot, self.module) {
                 error.detail.push_str(&format!("; the switch says: {text}"));
             }

@@ -97,7 +97,8 @@ the public Git history are recorded in the initial public snapshot
   own words, such as `Shorted cable`, in `MstCage::error_text` and, in C, in
   `error_texts` of `openxcvr_unified_mst_switch`. A failed transfer to such a
   module gives them too. The switch keeps them with the port, so there are none
-  for a cage without a number or a port that is down by command.
+  for a cage without a number or a port that is down by command, and none when
+  reading them failed.
 - `xcvr::apply_control`, `apply_application_select` and `run_cdb` carry out
   one plan on a caller's transport when called, never repeat a write, and
   report what the module then showed. A control whose registers do not hold

@@ -615,6 +615,8 @@ fn tells_the_error_of_a_module_in_the_words_of_the_switch() {
         }),
         (1, None)
     );
+    // Something else keeps the register. The list does without the text.
+    assert_eq!(text(&|f| f.in_use = Some(PDDR)), (1, None));
     // The port went to the next cage, and its text with it.
     let fake = Shared::new().set(|f| {
         f.troubles.insert(241, (1031, SHORTED));
