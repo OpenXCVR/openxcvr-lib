@@ -640,18 +640,27 @@ impl<I: MstIoctl> Asic<I> {
         if pmtdb[3] & 0xf != 0 || port == 0 {
             return Ok(None);
         }
-        let mut pllp = [0u8; 24];
-        if !self.port_register(PLLP, port, &mut pllp)? {
-            return Ok(None);
-        }
-        let number = (get_u32(&pllp, 0) & 0x3ff) as u16;
+        let number = self.port_number(port)?;
         let mut pmlp = [0u8; 64];
-        if number == 0 || !self.port_register(PMLP, port, &mut pmlp)? {
+        if number.is_none() || !self.port_register(PMLP, port, &mut pmlp)? {
             return Ok(None);
         }
         let lane = get_u32(&pmlp, 4);
         let its_own = pmlp[3] != 0 && ((lane >> 8 & 0xf) as u8, lane as u8) == (slot, module);
-        Ok(its_own.then_some(number))
+        // A port can go from one cage to the next between two requests. The number belongs to
+        // the owner just read only if the port still has it.
+        if !its_own || self.port_number(port)? != number {
+            return Ok(None);
+        }
+        Ok(number)
+    }
+
+    /// The faceplate number of a local port, if it has one.
+    fn port_number(&mut self, port: u16) -> Result<Option<u16>> {
+        let mut pllp = [0u8; 24];
+        let used = self.port_register(PLLP, port, &mut pllp)?;
+        let number = (get_u32(&pllp, 0) & 0x3ff) as u16;
+        Ok((used && number != 0).then_some(number))
     }
 
     /// Read a register of a local port. False: the port is not in use.

@@ -70,6 +70,8 @@ struct Fake {
     in_use: Option<u16>,
     /// A module, and a port that the switch calls its first but that is another's.
     taken: Option<(u8, u16)>,
+    /// This port gets a new label, width, slot and module once its label was read.
+    moves: Option<(u16, (u16, u8, u8, u8))>,
     semaphore: u32,
     /// The last access to the ASIC, and how long ago it was when the host lock was dropped.
     accessed: Instant,
@@ -156,6 +158,7 @@ impl Shared {
             refuse: (0, 1),
             in_use: None,
             taken: None,
+            moves: None,
             semaphore: 0,
             accessed: Instant::now(),
             quiet: Duration::ZERO,
@@ -400,11 +403,16 @@ impl Fake {
                     None => p[3] = 2,
                 }
             }
-            (PLLP, 24) => match self.ports.get(&port) {
-                Some((.., module)) if self.unused.contains(module) => return 7,
-                Some((label, ..)) => p[2..4].copy_from_slice(&label.to_be_bytes()),
-                None => return 7,
-            },
+            (PLLP, 24) => {
+                match self.ports.get(&port) {
+                    Some((.., module)) if self.unused.contains(module) => return 7,
+                    Some((label, ..)) => p[2..4].copy_from_slice(&label.to_be_bytes()),
+                    None => return 7,
+                }
+                if let Some((_, new)) = self.moves.take_if(|(moving, _)| *moving == port) {
+                    self.ports.insert(port, new);
+                }
+            }
             (PMLP, 64) => match self.ports.get(&port) {
                 Some((_, width, slot, module)) => {
                     p[3] = *width;
@@ -581,6 +589,32 @@ fn a_cage_whose_ports_its_neighbour_took_has_no_number() {
 }
 
 #[test]
+fn a_port_that_changes_hands_during_the_lookup_names_no_cage() {
+    // Cage 7 gives a port back to cage 8 right after its number was read, while its own first
+    // port has no number.
+    let start = || {
+        Shared::new().set(|f| {
+            f.ports.retain(|_, p| p.3 != 6);
+            f.ports.insert(299, (0, 8, 0, 6));
+            f.ports.insert(300, (7, 1, 0, 6));
+            f.taken = Some((7, 300));
+            f.moves = Some((300, (8, 8, 0, 7)));
+        })
+    };
+    assert_eq!(kind(start().open(MstTarget::Cage(7))), ErrorKind::Busy);
+    let cages = cages(&start());
+    let of_cage_8 = cages.iter().find(|c| c.module == 7).unwrap();
+    assert_eq!(of_cage_8.cage, 0);
+
+    // Afterwards the port names its new owner.
+    let fake = start();
+    kind(fake.open(MstTarget::Cage(7)));
+    assert!(fake.0.borrow().moves.is_none());
+    fake.0.borrow_mut().states.insert((0, 7), (1, 0));
+    assert_eq!(fake.open(MstTarget::Cage(8)).unwrap().module, 7);
+}
+
+#[test]
 fn a_number_on_two_line_cards_names_neither() {
     let fake = Shared::new().set(|f| {
         f.slots = 1;
@@ -605,7 +639,7 @@ fn opening_a_cage_needs_few_requests() {
     let fake = Shared::new();
     fake.module();
     let requests = fake.0.borrow().requests;
-    assert!(requests <= 7, "{requests} requests to open one cage");
+    assert!(requests <= 8, "{requests} requests to open one cage");
 
     // A cage whose number does not follow from its module is still found.
     let fake = Shared::new().set(|f| {
