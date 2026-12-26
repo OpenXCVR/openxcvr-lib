@@ -131,6 +131,10 @@ pub fn apply_application_select(
             }
         };
         let writing = matches!(plan.next_action(), StepAction::Write { .. });
+        if writing && outcome.is_ok() {
+            // The module can refuse any access until it has finished the write.
+            thread::sleep(plan.write_time());
+        }
         match outcome {
             Ok(outcome) => plan.advance(outcome, start.elapsed()),
             Err(e) => {

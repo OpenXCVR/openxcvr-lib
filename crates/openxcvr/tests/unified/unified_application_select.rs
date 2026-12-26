@@ -1,4 +1,9 @@
-use std::{cell::RefCell, collections::VecDeque, rc::Rc, time::Duration};
+use std::{
+    cell::RefCell,
+    collections::VecDeque,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use openxcvr::xcvr::{
     apply_application_select, open_transport, plan_select_application,
@@ -18,6 +23,8 @@ const STANDARD: Standard = Standard {
 const LANES: &[u16] = &[2, 3];
 const MASK: u8 = 0b110;
 const BUDGET: Duration = Duration::from_millis(60); // 50 ms DPInit + 10 ms DPTxTurnOn
+
+const WRITE_TIME_4_0: Duration = Duration::from_millis(80);
 
 struct Module {
     lower: [u8; 128],
@@ -140,7 +147,7 @@ impl Module {
             (0x10, 128) => {
                 assert_eq!(bytes, [0x81]);
                 assert_eq!(&self.status[207..209], &setting);
-                assert_eq!(self.status[202..204], [0x10, 0x01]);
+                assert_eq!(self.status[202..204], self.reported_config());
                 self.control[128] = bytes[0];
             }
             _ => panic!("unexpected write {range:?}"),
@@ -148,9 +155,13 @@ impl Module {
         self.writes.push((range, bytes.into()));
     }
 
+    fn reported_config(&self) -> [u8; 2] {
+        [(self.config_status & 0x0f) << 4, self.config_status >> 4]
+    }
+
     fn complete_apply(&mut self) {
-        self.status[202..204]
-            .copy_from_slice(&[(self.config_status & 0x0f) << 4, self.config_status >> 4]);
+        let reported = self.reported_config();
+        self.status[202..204].copy_from_slice(&reported);
         if self.publish_active {
             self.status[207..209].copy_from_slice(&self.control[146..148]);
             for lane in 1..3 {
@@ -198,6 +209,16 @@ fn plan() -> ApplicationSelectStepper {
 }
 
 fn run(plan: &mut ApplicationSelectStepper, module: &mut Module) {
+    run_within(plan, module, BUDGET);
+}
+
+/// Drive the plan to its end and give the bounds of its waits.
+fn run_within(
+    plan: &mut ApplicationSelectStepper,
+    module: &mut Module,
+    budget: Duration,
+) -> Vec<(Duration, Duration)> {
+    let mut waits = Vec::new();
     for _ in 0..100 {
         let (outcome, elapsed) = match plan.next_action() {
             StepAction::Read { range } => {
@@ -213,14 +234,15 @@ fn run(plan: &mut ApplicationSelectStepper, module: &mut Module) {
                 (StepOutcome::Written, Duration::ZERO)
             }
             StepAction::Wait { min, max } => {
-                assert!(min < max && *max <= BUDGET);
+                assert!(min < max && *max <= budget);
+                waits.push((*min, *max));
                 // On the good script there is time for multiple observations.
                 (
                     StepOutcome::Waited,
                     (*max).min(Duration::from_millis(20)).max(*min),
                 )
             }
-            StepAction::Finished { .. } | StepAction::Failure { .. } => return,
+            StepAction::Finished { .. } | StepAction::Failure { .. } => return waits,
             other => panic!("unexpected action {other:?}"),
         };
         plan.advance(outcome, elapsed);
@@ -266,8 +288,7 @@ fn handle_only_plans_and_caller_applies_and_waits_for_every_selected_lane() {
             (0x10, 0, 128, 1),
             (0x11, 0, 128, 2),
             (0x11, 0, 202, 2),
-            (0x11, 0, 207, 2),
-            (0x11, 0, 235, 1),
+            (0x11, 0, 206, 8),
             (0x10, 0, 146, 2),
             (0x11, 0, 207, 2),
             (0x11, 0, 202, 2),
@@ -380,6 +401,44 @@ fn the_library_carries_out_a_selection_when_asked() {
         error.message(),
         "transport I/O error: NAD window unavailable"
     );
+}
+
+/// A module that does not answer while it finishes a write.
+struct Busy<'a>(Direct<'a>, Option<Instant>);
+
+impl Busy<'_> {
+    fn ready(&self) -> Result<(), ModuleError> {
+        match self.1 {
+            Some(until) if Instant::now() < until => Err(ModuleError::Io("no acknowledge".into())),
+            _ => Ok(()),
+        }
+    }
+}
+
+impl Transport for Busy<'_> {
+    fn read(&mut self, a: u8, p: u8, b: u8, o: u8, buf: &mut [u8]) -> Result<(), ModuleError> {
+        self.ready()?;
+        self.0.read(a, p, b, o, buf)
+    }
+
+    fn write(&mut self, a: u8, p: u8, b: u8, o: u8, data: &[u8]) -> Result<(), ModuleError> {
+        self.ready()?;
+        self.0.write(a, p, b, o, data)?;
+        self.1 = Some(Instant::now() + Duration::from_millis(9));
+        Ok(())
+    }
+
+    fn probe(&mut self) -> Result<(), ModuleError> {
+        self.ready()
+    }
+}
+
+#[test]
+fn the_library_waits_for_a_module_that_is_busy_with_a_write() {
+    let mut module = unhurried();
+    let mut plan = plan();
+    apply_application_select(&mut Busy(Direct(&mut module), None), &mut plan).unwrap();
+    assert!(matches!(plan.next_action(), StepAction::Finished { .. }));
 }
 
 fn footprint(range: &Range) -> (u8, u8, u8, u16) {
@@ -539,8 +598,13 @@ fn unqualified_revisions_and_bad_requests_are_refused_at_plan_creation() {
             ..STANDARD
         },
         Standard {
-            reported_revision: 0x52,
-            decoded_revision: Rev::CMIS_5_2,
+            reported_revision: 0x30,
+            decoded_revision: Rev::CMIS_3_0,
+            ..STANDARD
+        },
+        Standard {
+            reported_revision: 0x41,
+            decoded_revision: Rev::CMIS_4_0,
             ..STANDARD
         },
         Standard {
@@ -591,9 +655,10 @@ fn preflight_failures_never_offer_a_write() {
         (|m| m.control[128] &= !MASK, Failure::LanesNotReady),
         (|m| m.status[129] = 0x94, Failure::LanesNotReady),
         (|m| m.status[202] = 0xc0, Failure::LanesNotReady),
+        // Lane 3 belongs to a data path that starts at lane 1, and lane 4 to one at lane 2.
         (|m| m.status[208] = 0x10, Failure::LanesNotReady),
-        (|m| m.status[235] = MASK, Failure::LanesNotReady),
-        (|m| m.control[147] = 1, Failure::LanesNotReady),
+        (|m| m.status[207..210].fill(0x12), Failure::LanesNotReady),
+        (|m| m.control[147] = 0x11, Failure::LanesNotReady),
     ];
     for (edit, reason) in cases {
         let mut module = Module::new();
@@ -602,6 +667,136 @@ fn preflight_failures_never_offer_a_write() {
         run(&mut plan, &mut module);
         assert_failure(&plan, StepFailure::Procedure(*reason));
         assert!(module.writes.is_empty());
+    }
+}
+
+fn earlier(revision: Rev) -> (Standard, Module) {
+    let mut module = Module::new();
+    module.lower[1] = revision.major << 4 | revision.minor;
+    let standard = Standard {
+        reported_revision: module.lower[1],
+        decoded_revision: revision,
+        ..STANDARD
+    };
+    (standard, module)
+}
+
+#[test]
+fn earlier_revisions_select_without_the_fields_that_came_later() {
+    for (revision, broadcast) in [
+        (Rev::CMIS_4_0, false),
+        (Rev::CMIS_5_0, false),
+        (Rev::CMIS_5_1, false),
+        (Rev::CMIS_5_2, true),
+    ] {
+        let (standard, mut module) = earlier(revision);
+        // Reserved bits in these revisions, which must not be taken for the later fields.
+        module.lower[26] = if broadcast { 0 } else { 0x80 };
+        module.advertising[175] = 0x0f;
+        let mut plan = plan_select_application(standard, 1, LANES).unwrap();
+        run_within(&mut plan, &mut module, WRITE_TIME_4_0 + BUDGET);
+        assert!(
+            matches!(plan.next_action(), StepAction::Finished { outcome } if outcome.standard == standard),
+            "{revision:?}: {:?}",
+            plan.next_action()
+        );
+        let read = |page, offset| {
+            let at =
+                |r: &Range| r.page == page && u32::from(r.offset) <= offset && offset < r.end();
+            module.reads.iter().any(at)
+        };
+        assert_eq!(read(0, 26), broadcast, "{revision:?}");
+        assert!(!read(1, 175), "{revision:?}");
+        assert!(module.reads.iter().all(|r| r.page < 0x18), "{revision:?}");
+    }
+}
+
+#[test]
+fn leftovers_of_unused_lanes_do_not_block_selection() {
+    // Real modules: DPInitPending set by the Apply that left the lanes unused, and
+    // ExplicitControl staged together with AppSel 0.
+    let mut module = Module::new();
+    module.status[235] = 0xff;
+    module.control[146..148].copy_from_slice(&[0x01, 0x01]);
+    let mut plan = plan();
+    run(&mut plan, &mut module);
+    assert!(matches!(plan.next_action(), StepAction::Finished { .. }));
+}
+
+#[test]
+fn cmis_4_0_waits_longer_before_it_believes_a_rejection() {
+    let (standard, mut module) = earlier(Rev::CMIS_4_0);
+    module.status[202..204].copy_from_slice(&[0x30, 0x03]);
+    module.config_polls_left = 2;
+    module.keep_initial_config = true;
+    let mut plan = plan_select_application(standard, 1, LANES).unwrap();
+    let waits = run_within(&mut plan, &mut module, WRITE_TIME_4_0 + BUDGET);
+    let init = Duration::from_millis(50);
+    assert_eq!(waits[0], (WRITE_TIME_4_0, WRITE_TIME_4_0 + init));
+    assert!(matches!(plan.next_action(), StepAction::Finished { .. }));
+}
+
+#[test]
+fn whole_deactivated_data_paths_can_be_replaced() {
+    // One module in a switch refuses AppSel 0, so its lanes are never unused.
+    // The same application, and two data paths of one lane each.
+    for old in [[0x12, 0x12], [0x22, 0x24]] {
+        let mut module = Module::new();
+        module.lower[90..94].copy_from_slice(&[0x1b, 1, 0x11, 0xff]);
+        module.lower[94] = 0xff;
+        module.status[206] = 0x20; // a neighbour of its own
+        module.status[207..209].copy_from_slice(&old);
+        let mut plan = plan();
+        run(&mut plan, &mut module);
+        assert!(matches!(plan.next_action(), StepAction::Finished { .. }));
+    }
+}
+
+#[test]
+fn only_cmis_4_0_may_leave_out_the_configuration_status() {
+    for (revision, accepted) in [(Rev::CMIS_4_0, true), (Rev::CMIS_5_0, false)] {
+        for publish_active in [true, false] {
+            let (standard, mut module) = earlier(revision);
+            module.status[202..204].fill(0);
+            module.config_status = 0;
+            module.publish_active = publish_active;
+            let mut plan = plan_select_application(standard, 1, LANES).unwrap();
+            run_within(&mut plan, &mut module, WRITE_TIME_4_0 + BUDGET);
+            let released = module.writes.iter().any(|(r, _)| r.offset == 128);
+            assert_eq!(released, accepted && publish_active, "{revision:?}");
+            if released {
+                assert!(matches!(plan.next_action(), StepAction::Finished { .. }));
+            } else {
+                assert!(matches!(
+                    plan.next_action(),
+                    StepAction::Failure {
+                        reason: StepFailure::Procedure(Failure::ConfigurationTimeout)
+                    }
+                ));
+            }
+        }
+    }
+}
+
+#[test]
+fn an_application_that_was_active_before_needs_a_configuration_status() {
+    // A 4.0 module that rejects Apply without a status leaves the same active set as one
+    // that accepts it, but the old signal settings with it.
+    for (status, accepted) in [(0x00, false), (0x11, true)] {
+        let (standard, mut module) = earlier(Rev::CMIS_4_0);
+        module.status[207..209].fill(0x12);
+        module.status[202..204].fill(0);
+        module.config_status = status;
+        module.publish_active = accepted;
+        let mut plan = plan_select_application(standard, 1, LANES).unwrap();
+        run_within(&mut plan, &mut module, WRITE_TIME_4_0 + BUDGET);
+        let released = module.writes.iter().any(|(r, _)| r.offset == 128);
+        assert_eq!(released, accepted);
+        if accepted {
+            assert!(matches!(plan.next_action(), StepAction::Finished { .. }));
+        } else {
+            assert_failure(&plan, StepFailure::Procedure(Failure::ConfigurationTimeout));
+        }
     }
 }
 

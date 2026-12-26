@@ -1,4 +1,4 @@
-//! Externally executed application selection for exactly reported CMIS 5.3.
+//! Externally executed application selection for CMIS 4.0 to 5.3.
 
 use super::{ErrorKind, Standard, StepAction, StepFailure, StepOutcome, Xcvr, XcvrError};
 use crate::engine::underneath_effects;
@@ -25,11 +25,23 @@ const fn range(page: u8, offset: u8, len: u16) -> Range {
     }
 }
 
-const T_WRITE: Duration = Duration::from_millis(10); // Table 10-4.
+/// The longest time that a register write takes (tWRITE, Table 10-4 since CMIS 5.0).
+///
+/// CMIS 4.0 leaves the time to the hardware specifications. The longest that later
+/// revisions give for any write is used. If a module takes longer still, a status from
+/// before can pass for the new one. A failure can then pass for a success only on lanes that
+/// had the application already: the module copies the setting to the active set, which is
+/// read back, only when it accepts it (CMIS 4.0 §6.2.3.1 and §8.8.4). This holds while no
+/// other Apply is outstanding.
+fn write_time(revision: Rev) -> Duration {
+    Duration::from_millis(if revision < Rev::CMIS_5_0 { 80 } else { 10 })
+}
 
 /// Schema-derived CMIS 5.3 register coordinates resolved from the generated
 /// [`CATALOG`] (Tables 8-5, 8-6, 8-13, 8-20, 8-47, 8-56, 8-60, 8-70, 8-72,
-/// 8-83, 8-90, 8-92, 8-96, 8-156 and 8-161). Only bank 0 is admitted.
+/// 8-83, 8-90, 8-92, 8-156 and 8-161). Earlier revisions down to 4.0 have the
+/// same fields at the same places, except that BankBroadcastEnable came with 5.2
+/// and NADBlockIndex with 5.3. Only bank 0 is admitted.
 struct AppSelectLayout {
     header: Range,
     broadcast: Range,
@@ -52,7 +64,6 @@ struct AppSelectLayout {
     active_config_offset: u8,
     hold: Range,
     apply: Range,
-    pending: Range,
     descriptors: [Range; 15],
 }
 
@@ -218,12 +229,6 @@ fn layout() -> &'static AppSelectLayout {
                 LaneSelection::One(1),
             )
             .range(),
-            pending: catalog_entry(
-                "CmisPage11hLaneStatus",
-                "dp_init_pending_lane",
-                LaneSelection::One(1),
-            )
-            .range(),
             descriptors,
         }
     })
@@ -263,7 +268,7 @@ pub enum ApplicationSelectFailure {
     #[error("The module does not advertise finite bounds for DPInit and DPTxTurnOn.")]
     TimingUnavailable,
     /// The lanes are not safe to provision without changing an existing data path.
-    #[error("Selection requires unused lanes held in DPDeactivated, no pending configuration and application-default signal settings.")]
+    #[error("Selection requires lanes held in DPDeactivated that are unused or form whole data paths, no configuration in progress and application-default signal settings.")]
     LanesNotReady,
     /// A required NAD block index window was not advertised or could not be read passively.
     #[error("Application selection requires an advertised, passively readable NADBlockIndex on Page {page:02X}h.")]
@@ -299,7 +304,7 @@ pub enum ApplicationSelectFailure {
         state: u8,
     },
     /// A selected lane did not reach DPInitialized or DPActivated in time.
-    #[error("The data path did not initialize within the advertised transition budget.")]
+    #[error("The data path did not initialize within the advertised transition budget. A module can wait for a valid signal from the host.")]
     DataPathTimeout,
 }
 
@@ -321,7 +326,7 @@ pub struct ApplicationSelectOutcome {
 /// after provisioning is confirmed. It does not change live Tx controls or
 /// guarantee traffic is flowing. After Apply, a lane's terminal ConfigStatus
 /// counts only after that lane was observed in ConfigInProgress or the read
-/// was issued at least tWRITE after Apply completed. Success also requires
+/// was issued at least the write time after Apply completed. Success also requires
 /// matching active settings. A successful read report must contain bytes from
 /// the requested page, not a transport fallback. A failure does not imply the
 /// module is unchanged; recovery is the caller's responsibility.
@@ -335,6 +340,8 @@ pub struct ApplicationSelectStepper {
     action: StepAction<ApplicationSelectOutcome, ApplicationSelectFailure>,
     advertising: Vec<(Range, Vec<u8>)>,
     release: u8,
+    /// The lanes had the requested setting before Apply, so the active set proves nothing.
+    matched_before: bool,
     config_matches: bool,
     config_in_progress: u8,
     nad_supported: bool,
@@ -361,7 +368,6 @@ enum Phase {
     InitialState,
     InitialConfig,
     InitialActive,
-    Pending,
     ExplicitControl,
     InitialActiveNad,
     StagedNad,
@@ -380,8 +386,17 @@ enum Phase {
 }
 
 /// Plan one classic AppSel on one complete, contiguous data path in bank 0.
-/// Lanes are one-based (1–8) in ascending order. Only exactly reported CMIS 5.3
-/// is admitted. Preflight uses caller-executed reads before offering any write.
+/// Lanes are one-based (1–8) in ascending order. Only exactly reported CMIS 4.0, 5.0,
+/// 5.1, 5.2 and 5.3 are admitted. Preflight uses caller-executed reads before offering any write.
+///
+/// The lanes must be held in DPDeactivated. If they are configured, the selection replaces
+/// their data paths, so it must take all lanes of each.
+///
+/// No other Apply for these lanes may be outstanding or follow meanwhile, from this caller
+/// or another. Preflight refuses lanes with an Apply in progress, but CMIS 4.0 has no status
+/// that tells this from having nothing to report.
+/// An application whose host lane count is 0h, which leaves the count to the interface ID,
+/// is refused.
 pub fn plan_select_application(
     standard: Standard,
     application: u8,
@@ -389,13 +404,17 @@ pub fn plan_select_application(
 ) -> Result<ApplicationSelectStepper, XcvrError> {
     let error = |kind, message| XcvrError::new(kind, Some("application_selection".into()), message);
     if standard.family != Family::Cmis
-        || standard.reported_revision != 0x53
-        || standard.decoded_revision != Rev::CMIS_5_3
+        || !matches!(
+            standard.decoded_revision,
+            Rev::CMIS_4_0 | Rev::CMIS_5_0 | Rev::CMIS_5_1 | Rev::CMIS_5_2 | Rev::CMIS_5_3
+        )
+        || standard.reported_revision
+            != standard.decoded_revision.major << 4 | standard.decoded_revision.minor
         || standard.assumed
     {
         return Err(error(
             ErrorKind::Unsupported,
-            "Application selection requires exactly reported CMIS 5.3.",
+            "Application selection requires exactly reported CMIS 4.0, 5.0, 5.1, 5.2 or 5.3.",
         ));
     }
     if !(1..=15).contains(&application) {
@@ -429,6 +448,7 @@ pub fn plan_select_application(
         action: StepAction::Read { range: l.header },
         advertising: Vec::with_capacity(usize::from(application) + 2),
         release: 0,
+        matched_before: false,
         config_matches: false,
         config_in_progress: 0,
         nad_supported: false,
@@ -450,7 +470,6 @@ pub fn plan_select_application(
         l.nad_advertisement,
         plan.recall_range(),
         l.hold,
-        l.pending,
         plan.nibbles(l.dp_state_offset),
         plan.nibbles(l.config_status_offset),
         plan.lane_bytes(l.acs_page, l.active_config_offset),
@@ -562,11 +581,16 @@ impl ApplicationSelectStepper {
         (self.application << 4) | (self.first << 1)
     }
 
+    /// How long the module can refuse access after a write.
+    pub(super) fn write_time(&self) -> Duration {
+        write_time(self.standard.decoded_revision)
+    }
+
     fn config_budget(&self) -> Duration {
         // No independent Apply validation duration is advertised. Bound this
-        // pre-release observation conservatively by tWRITE plus the advertised
+        // pre-release observation conservatively by the write time plus the advertised
         // DPInit upper bound; this is a host cutoff, not a module guarantee.
-        T_WRITE + self.init_budget
+        self.write_time() + self.init_budget
     }
 
     fn offer(&mut self, phase: Phase) {
@@ -592,8 +616,8 @@ impl ApplicationSelectStepper {
             Hold => read(l.hold),
             InitialState | State => read(self.nibbles(l.dp_state_offset)),
             InitialConfig | ConfigStatus => read(self.nibbles(l.config_status_offset)),
-            InitialActive | Active => read(self.lane_bytes(l.acs_page, l.active_config_offset)),
-            Pending => read(l.pending),
+            InitialActive => read(range(l.acs_page, l.active_config_offset, 8)),
+            Active => read(self.lane_bytes(l.acs_page, l.active_config_offset)),
             ExplicitControl => read(self.lane_bytes(l.scs_page, l.scs_config_offset)),
             InitialActiveNad | ActiveNad => read(self.lane_bytes(l.acs_nad_page, l.acs_nad_offset)),
             StagedNad => read(self.lane_bytes(l.scs_nad_page, l.scs_nad_offset)),
@@ -612,7 +636,7 @@ impl ApplicationSelectStepper {
                 min: if self.config_in_progress == self.mask {
                     Duration::ZERO
                 } else {
-                    T_WRITE.saturating_sub(self.elapsed)
+                    self.write_time().saturating_sub(self.elapsed)
                 },
                 max: self.config_budget() - self.elapsed,
             },
@@ -638,13 +662,17 @@ impl ApplicationSelectStepper {
                 if bytes[1] & 0x80 != 0 {
                     return Err(Failure::FlatMemory);
                 }
-                if CmisModuleState::from_rev(0x53, (bytes[2] >> 1) & 7)
+                if CmisModuleState::from_rev(self.standard.reported_revision, (bytes[2] >> 1) & 7)
                     != CmisModuleState::ModuleReady
                 {
                     return Err(Failure::ModuleNotReady);
                 }
                 self.advertising.push((l.header, bytes));
-                Broadcast
+                if self.standard.decoded_revision < Rev::CMIS_5_2 {
+                    MediaType
+                } else {
+                    Broadcast
+                }
             }
             Broadcast => {
                 if bytes[0] & 0x80 != 0 {
@@ -679,7 +707,11 @@ impl ApplicationSelectStepper {
             }
             EqRecallAdvertisement => {
                 self.eq_recall_supported = matches!((bytes[0] >> 5) & 3, 1 | 2);
-                NadAdvertisement
+                if self.standard.decoded_revision < Rev::CMIS_5_3 {
+                    Hold
+                } else {
+                    NadAdvertisement
+                }
             }
             NadAdvertisement => {
                 self.nad_supported = bytes[0] & 0x0f != 0;
@@ -727,28 +759,37 @@ impl ApplicationSelectStepper {
             InitialConfig => {
                 // §6.2.4.3 and Table 8-91: previous results, including
                 // rejections, do not prevent Apply; ConfigInProgress does.
-                if self
-                    .lane_codes(&bytes)
-                    .any(|(_, code)| CmisConfigStatus::from_rev(0x53, code) == ConfigInProgress)
-                {
+                if self.lane_codes(&bytes).any(|(_, code)| {
+                    CmisConfigStatus::from_rev(self.standard.reported_revision, code)
+                        == ConfigInProgress
+                }) {
                     return Err(Failure::LanesNotReady);
                 }
                 InitialActive
             }
             InitialActive => {
-                if bytes.iter().any(|byte| byte >> 4 != 0) {
+                // DPInitPending does not matter on these lanes. A module can set it for
+                // an Apply that left them unused, and only ConfigInProgress makes it
+                // ignore the next one.
+                // Lanes in DPDeactivated may be configured anew, but a lane must not stay
+                // behind from a data path that loses its others (CMIS 5.3 §6.2.4.3). The
+                // DataPathID is the first lane of the data path.
+                let selected = |lane: u8| self.mask >> lane & 1 != 0;
+                if (0..)
+                    .zip(&bytes)
+                    .any(|(lane, byte)| byte >> 4 != 0 && selected(lane) != selected(byte >> 1 & 7))
+                {
                     return Err(Failure::LanesNotReady);
                 }
-                Pending
-            }
-            Pending => {
-                if bytes[0] & self.mask != 0 {
-                    return Err(Failure::LanesNotReady);
-                }
+                let first = usize::from(self.first);
+                self.matched_before = bytes[first..first + usize::from(self.count)]
+                    .iter()
+                    .all(|&byte| byte == self.setting());
                 ExplicitControl
             }
             ExplicitControl => {
-                if bytes.iter().any(|byte| byte & 1 != 0) {
+                // The bit has no meaning for a lane that is staged as unused.
+                if bytes.iter().any(|byte| byte >> 4 != 0 && byte & 1 != 0) {
                     return Err(Failure::LanesNotReady);
                 }
                 if self.nad_supported {
@@ -809,19 +850,25 @@ impl ApplicationSelectStepper {
                 }
                 // A terminal status can be from the previous Apply until
                 // this lane has shown ConfigInProgress (§8.10.5), or until
-                // the status read was issued after tWRITE (Table 10-4).
-                // A read that merely *returns* after tWRITE may be stale.
+                // the status read was issued after the write time.
+                // A read that merely *returns* after it may be stale.
                 let mut success = self.config_matches;
                 for (lane, status) in self.lane_codes(&bytes) {
                     let bit = 1 << (lane - 1);
-                    let status_kind = CmisConfigStatus::from_rev(0x53, status);
+                    let status_kind =
+                        CmisConfigStatus::from_rev(self.standard.reported_revision, status);
                     if status_kind == ConfigInProgress {
                         self.config_in_progress |= bit;
                         success = false;
-                    } else if status_kind == ConfigUndefined
-                        || (started < T_WRITE && self.config_in_progress & bit == 0)
-                    {
+                    } else if started < self.write_time() && self.config_in_progress & bit == 0 {
                         success = false;
+                    } else if status_kind == ConfigUndefined {
+                        // The status is required since 5.0. A 4.0 module can leave it out,
+                        // and one that has it sets it before it copies the setting (§8.8.4),
+                        // so there a change of the active set alone shows that the setting
+                        // was accepted.
+                        success &=
+                            self.standard.decoded_revision < Rev::CMIS_5_0 && !self.matched_before;
                     } else if status_kind != ConfigSuccess {
                         return Err(Failure::ConfigurationFailed { lane, status });
                     }
@@ -923,7 +970,7 @@ impl ApplicationSelectStepper {
 }
 
 fn transition_bound(byte: u8) -> Option<Duration> {
-    // CMIS 5.3 Table 8-48: finite bin upper edges, in milliseconds.
+    // CMIS 5.3 Table 8-48, the same since 4.0 (Table 8-29): finite bin upper edges, in milliseconds.
     // 0xD has no upper edge; 0xE and 0xF do not give a duration.
     const UPPER_MS: [u64; 13] = [
         1, 5, 10, 50, 100, 500, 1_000, 5_000, 10_000, 60_000, 300_000, 600_000, 3_000_000,
@@ -932,4 +979,71 @@ fn transition_bound(byte: u8) -> Option<Duration> {
         .get(usize::from(byte & 0xf))
         .copied()
         .map(Duration::from_millis)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The layout is resolved for CMIS 5.3 and used for every admitted revision.
+    #[test]
+    fn earlier_revisions_have_the_fields_at_the_same_place() {
+        use LaneSelection::{One, Unspecified};
+        let at = |revision, page, name, lane| {
+            let query = FieldQuery {
+                pattern: name,
+                page: Some(page),
+                lane,
+                bank: 0,
+            };
+            match field_catalog::resolve(&CATALOG, revision, &query)
+                .unwrap()
+                .as_slice()
+            {
+                [entry] => entry.range(),
+                found => panic!("{page}::{name} at {revision:?}: {} entries", found.len()),
+            }
+        };
+        for (page, name, lane) in [
+            ("CmisLowerMemory", "cmis_revision", Unspecified),
+            ("CmisLowerMemory", "module_state", Unspecified),
+            ("CmisLowerMemory", "media_type", Unspecified),
+            ("CmisLowerMemory", "host_interface_id_app", One(8)),
+            ("CmisPage01hAdvertising", "host_interface_id_app", One(7)),
+            (
+                "CmisPage01hAdvertising",
+                "max_duration_dp_init",
+                Unspecified,
+            ),
+            (
+                "CmisPage01hAdvertising",
+                "max_duration_dp_tx_turn_on",
+                Unspecified,
+            ),
+            (
+                "CmisPage01hAdvertising",
+                "tx_input_eq_recall_buffers_supported",
+                Unspecified,
+            ),
+            ("CmisPage10hLaneControl", "dp_deinit_lane", One(1)),
+            ("CmisPage10hLaneControl", "scs0_apply_dp_init_lane", One(1)),
+            ("CmisPage10hLaneControl", "scs0_app_sel_code_lane", One(8)),
+            (
+                "CmisPage10hLaneControl",
+                "scs0_adaptive_input_eq_recall_tx",
+                One(8),
+            ),
+            ("CmisPage11hLaneStatus", "dp_state_host_lane", One(8)),
+            ("CmisPage11hLaneStatus", "config_status_lane", One(8)),
+            ("CmisPage11hLaneStatus", "app_sel_code_lane", One(8)),
+        ] {
+            for revision in [Rev::CMIS_4_0, Rev::CMIS_5_0, Rev::CMIS_5_1, Rev::CMIS_5_2] {
+                assert_eq!(
+                    at(revision, page, name, lane),
+                    at(Rev::CMIS_5_3, page, name, lane),
+                    "{page}::{name} at {revision:?}"
+                );
+            }
+        }
+    }
 }

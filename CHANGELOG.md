@@ -63,6 +63,17 @@ the public Git history are recorded in the initial public snapshot
 
 ### Added
 
+- `plan_select_application` admits CMIS 4.0, 5.0, 5.1 and 5.2 besides 5.3. It no
+  longer refuses unused lanes because of DPInitPending, or of ExplicitControl
+  staged with AppSel 0: real modules have both after their lanes were released,
+  and neither affects the next Apply.
+  A CMIS 4.0 module may report no configuration status. A change of its active
+  set then shows that it accepted the Apply; if the lanes had the application
+  before, the selection ends with `ConfigurationTimeout`.
+  Deactivated lanes that are still configured are accepted when the selection
+  takes all lanes of their data paths.
+- `apply_application_select` waits after each write that the transport
+  completes for as long as the module may refuse access.
 - `media()` reports four more details that an operator reads from
   `ethtool -m`: `power_class` (1 to 8), `media_technology` (for example
   `eml_1310nm`, `tunable_c_band` or `copper_unequalized`),
