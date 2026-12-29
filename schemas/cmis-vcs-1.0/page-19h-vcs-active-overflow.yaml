@@ -9,7 +9,7 @@ spec:
   parity_deferred: true
 provenance:
   spec: OIF-CMIS-VCS-01.0 § 4.4
-  pdf_pages: [18]
+  pdf_pages: [17, 18]
 page_address: "19h"
 size_bytes: 128
 
@@ -69,5 +69,5 @@ fields:
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: true }
     provenance:
       section: "OIF-CMIS-VCS-01.0 § 4.4"
-      pdf_page: 18
+      pdf_page: 17
       table: "Table 4-1"

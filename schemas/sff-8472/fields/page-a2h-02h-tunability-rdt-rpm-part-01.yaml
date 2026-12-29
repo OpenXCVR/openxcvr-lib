@@ -185,7 +185,7 @@ fields:
     template: status
     scope: { module: true }
     behavior: { payload_bits: 24, update_period: "about every 9.6 ms once RX framer is locked" }
-    provenance: { section: "SFF-8472 v12.5a § 12.3.3", pdf_page: 60, table: "Table 12-7", quote: "Most Recent Rx RPM MSG message value", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)" }
+    provenance: { section: "SFF-8472 v12.5a § 12.3.3", pdf_page: 59, table: "Table 12-7", quote: "Most Recent Rx RPM MSG message value", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)" }
 
   - name: rpm_last_rx_tom_value
     since: "12.5"
@@ -196,7 +196,7 @@ fields:
     template: status
     scope: { module: true }
     encoding: { kind: bitfield, reserved_bits: "byte 196 bits 7-3", value_bits: 11 }
-    provenance: { section: "SFF-8472 v12.5a § 12.3.3", pdf_page: 60, table: "Table 12-7", quote: "Most Recent Rx RPM TOM value", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)" }
+    provenance: { section: "SFF-8472 v12.5a § 12.3.3", pdf_page: 59, table: "Table 12-7", quote: "Most Recent Rx RPM TOM value", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)" }
 
   - name: rpm_frame_lol_count
     since: "12.5"

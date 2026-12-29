@@ -255,7 +255,7 @@ fields:
       is_dynamic: false
     provenance:
       section: "CMIS 5.4 § 8.30"
-      pdf_page: 314
+      pdf_page: 313
       table: "Table 8-189"
       quote: "ResetAcquisitionCountersTx: Bit mask. Writing a value with bit k set, where 0 <= k <= 7, resets the acquisition counter for host lane number k+1."
 
@@ -278,7 +278,7 @@ fields:
       is_dynamic: false
     provenance:
       section: "CMIS 5.4 § 8.30"
-      pdf_page: 314
+      pdf_page: 313
       table: "Table 8-189"
       quote: "ResetDpAcquisitionCountersRx: Bit mask. Writing a value with bit k set, where 0 <= k <= 7, resets the acquisition counter for media side data path with DPID (or NPID) k+1."
 
@@ -301,7 +301,7 @@ fields:
       is_dynamic: false
     provenance:
       section: "CMIS 5.4 § 8.30"
-      pdf_page: 314
+      pdf_page: 313
       table: "Table 8-189"
       quote: "ResetDpAcquisitionCountersTx: Bit mask. Writing a value with bit k set, where 0 <= k <= 7, resets the acquisition counter for host side data path with DPID k+1."
 

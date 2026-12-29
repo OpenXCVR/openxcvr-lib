@@ -20,7 +20,7 @@ fields:
     template: informational
     scope: { module: true }
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: true, is_dynamic: false }
-    provenance: { section: "SFF-8472 v12.5a § 5.2", pdf_page: 21, table: "Table 5-2", quote: "Physical Device Extended Identifier Values" }
+    provenance: { section: "SFF-8472 v12.5a § 5.2", pdf_page: 22, table: "Table 5-2", quote: "Physical Device Extended Identifier Values" }
 
   - name: connector_type
     display_name: Connector
@@ -46,7 +46,7 @@ fields:
     behavior:
       bit_order: "10G Ethernet, InfiniBand, ESCON, SONET, Ethernet, Fibre Channel link length, technology, media, speed"
       reserved_bits: [20, 28, 41, 48, 49, 55]
-    provenance: { section: "SFF-8472 v12.5a § 5.4", pdf_page: 22, table: "Table 5-3", quote: "Transceiver Compliance Codes" }
+    provenance: { section: "SFF-8472 v12.5a § 5.4", pdf_page: 23, table: "Table 5-3", quote: "Transceiver Compliance Codes" }
 
   - name: encoding
     display_name: Encoding
@@ -76,7 +76,7 @@ fields:
     enum_ref: Sff8472RateIdentifier
     template: capability_advertisement
     scope: { module: true }
-    provenance: { section: "SFF-8472 v12.5a § 5.7", pdf_page: 26, table: "Table 5-6", quote: "Rate Identifier" }
+    provenance: { section: "SFF-8472 v12.5a § 5.7", pdf_page: 27, table: "Table 5-6", quote: "Rate Identifier" }
 
   # §§6.1–6.2 dedicate both bytes to SMF in 12.3. From 12.4 they are
   # overloaded with copper attenuation; both operands need optical evidence.

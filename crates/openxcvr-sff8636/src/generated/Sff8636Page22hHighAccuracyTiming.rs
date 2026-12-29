@@ -30,7 +30,7 @@ pub struct Sff8636Page22hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: YEAR = Byte131 + 2000
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.12 § 7.3.2 · pdf_page: 87 · table: Table 7-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.12: 'Added new section 7 with optional High Accuracy Timing registers using page 22h'
+    /// Schema provenance (as recorded): section: SFF-8636 v2.12 § 7.3.2 · pdf_page: 88 · table: Table 7-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.12: 'Added new section 7 with optional High Accuracy Timing registers using page 22h'
     ///
     /// Recorded schema bounds: since 2.12.
     pub calibration_date_year: u8,
@@ -38,7 +38,7 @@ pub struct Sff8636Page22hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: MONTH = Byte132.7-4
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.12 § 7.3.2 · pdf_page: 87 · table: Table 7-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.12: 'Added new section 7 with optional High Accuracy Timing registers using page 22h'
+    /// Schema provenance (as recorded): section: SFF-8636 v2.12 § 7.3.2 · pdf_page: 88 · table: Table 7-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.12: 'Added new section 7 with optional High Accuracy Timing registers using page 22h'
     ///
     /// Recorded schema bounds: since 2.12.
     pub calibration_date_month: u8,
@@ -46,7 +46,7 @@ pub struct Sff8636Page22hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: Upper four bits of the 5-bit day value
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.12 § 7.3.2 · pdf_page: 87 · table: Table 7-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.12: 'Added new section 7 with optional High Accuracy Timing registers using page 22h'
+    /// Schema provenance (as recorded): section: SFF-8636 v2.12 § 7.3.2 · pdf_page: 88 · table: Table 7-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.12: 'Added new section 7 with optional High Accuracy Timing registers using page 22h'
     ///
     /// Recorded schema bounds: since 2.12.
     pub calibration_date_day_high: u8,
@@ -54,7 +54,7 @@ pub struct Sff8636Page22hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: Least significant bit of the day encoding
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.12 § 7.3.2 · pdf_page: 87 · table: Table 7-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.12: 'Added new section 7 with optional High Accuracy Timing registers using page 22h'
+    /// Schema provenance (as recorded): section: SFF-8636 v2.12 § 7.3.2 · pdf_page: 88 · table: Table 7-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.12: 'Added new section 7 with optional High Accuracy Timing registers using page 22h'
     ///
     /// Recorded schema bounds: since 2.12.
     pub calibration_date_day_low: bool,
@@ -62,7 +62,7 @@ pub struct Sff8636Page22hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: Number in the range 0 to 126
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.12 § 7.3.2 · pdf_page: 87 · table: Table 7-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.12: 'Added new section 7 with optional High Accuracy Timing registers using page 22h'
+    /// Schema provenance (as recorded): section: SFF-8636 v2.12 § 7.3.2 · pdf_page: 88 · table: Table 7-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.12: 'Added new section 7 with optional High Accuracy Timing registers using page 22h'
     ///
     /// Recorded schema bounds: since 2.12.
     pub calibration_date_sequence: u8,

@@ -20,7 +20,7 @@ fields:
     template: informational
     scope: { module: true }
     behavior: { expected_value: 0x01 }
-    provenance: { section: "SFF-8472 v12.5a § 13.3.1", pdf_page: 73, table: "Table 13-3", quote: "Memory map format version", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
+    provenance: { section: "SFF-8472 v12.5a § 13.3.1", pdf_page: 74, table: "Table 13-3", quote: "Memory map format version", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
 
   - name: calibration_date_year
     since: "12.5"
@@ -31,7 +31,7 @@ fields:
     template: informational
     scope: { module: true }
     encoding: { kind: offset_year, base_year: 2000, invalid_value: 0xff }
-    provenance: { section: "SFF-8472 v12.5a § 13.3.2", pdf_page: 73, table: "Table 13-4", quote: "Calibration Date", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
+    provenance: { section: "SFF-8472 v12.5a § 13.3.2", pdf_page: 74, table: "Table 13-4", quote: "Calibration Date", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
 
   - name: calibration_date_month
     since: "12.5"
@@ -42,7 +42,7 @@ fields:
     type: u4
     template: informational
     scope: { module: true }
-    provenance: { section: "SFF-8472 v12.5a § 13.3.2", pdf_page: 73, table: "Table 13-4", quote: "MONTH = Byte132[7..4]", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
+    provenance: { section: "SFF-8472 v12.5a § 13.3.2", pdf_page: 74, table: "Table 13-4", quote: "MONTH = Byte132[7..4]", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
 
   - name: calibration_date_day_high
     since: "12.5"
@@ -53,7 +53,7 @@ fields:
     type: u4
     template: informational
     scope: { module: true }
-    provenance: { section: "SFF-8472 v12.5a § 13.3.2", pdf_page: 73, table: "Table 13-4", quote: "Upper four bits of day value", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
+    provenance: { section: "SFF-8472 v12.5a § 13.3.2", pdf_page: 74, table: "Table 13-4", quote: "Upper four bits of day value", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
 
   - name: calibration_date_day_low
     since: "12.5"
@@ -64,7 +64,7 @@ fields:
     type: bool
     template: informational
     scope: { module: true }
-    provenance: { section: "SFF-8472 v12.5a § 13.3.2", pdf_page: 73, table: "Table 13-4", quote: "LSB of 5-bit day value", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
+    provenance: { section: "SFF-8472 v12.5a § 13.3.2", pdf_page: 74, table: "Table 13-4", quote: "LSB of 5-bit day value", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
 
   - name: calibration_date_sequence
     since: "12.5"
@@ -76,7 +76,7 @@ fields:
     template: informational
     scope: { module: true }
     encoding: { valid_range: "0..126", invalid_value: 127 }
-    provenance: { section: "SFF-8472 v12.5a § 13.3.2", pdf_page: 73, table: "Table 13-4", quote: "Sequence number for multiple calibrations on same day", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
+    provenance: { section: "SFF-8472 v12.5a § 13.3.2", pdf_page: 74, table: "Table 13-4", quote: "Sequence number for multiple calibrations on same day", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
 
   - name: calibration_unique_identifier_oui
     since: "12.5"
@@ -86,7 +86,7 @@ fields:
     type: bytes
     template: informational
     scope: { module: true }
-    provenance: { section: "SFF-8472 v12.5a § 13.3.3", pdf_page: 74, table: "Table 13-5", quote: "Organization Unique Identifier / Company ID", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
+    provenance: { section: "SFF-8472 v12.5a § 13.3.3", pdf_page: 75, table: "Table 13-5", quote: "Organization Unique Identifier / Company ID", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
 
   - name: calibration_unique_identifier_osi
     since: "12.5"
@@ -96,7 +96,7 @@ fields:
     type: bytes
     template: informational
     scope: { module: true }
-    provenance: { section: "SFF-8472 v12.5a § 13.3.3", pdf_page: 74, table: "Table 13-5", quote: "Organization Specific Identifier", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
+    provenance: { section: "SFF-8472 v12.5a § 13.3.3", pdf_page: 75, table: "Table 13-5", quote: "Organization Specific Identifier", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
 
   - name: calibration_stratum
     since: "12.5"
@@ -117,7 +117,7 @@ fields:
     type: bytes
     template: reserved
     scope: { module: true }
-    provenance: { section: "SFF-8472 v12.5a § 13.3", pdf_page: 73, table: "Table 13-3", quote: "Common Header", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
+    provenance: { section: "SFF-8472 v12.5a § 13.3", pdf_page: 74, table: "Table 13-3", quote: "Common Header", lineage: "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'" }
 
   - name: optical_number_of_lanes
     since: "12.5"

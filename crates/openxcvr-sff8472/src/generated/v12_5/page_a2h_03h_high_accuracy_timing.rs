@@ -22,7 +22,7 @@ pub struct PageA2h03hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: Memory map format version
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.1 · pdf_page: 73 · table: Table 13-3 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.1 · pdf_page: 74 · table: Table 13-3 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
     ///
     /// Recorded schema bounds: since 12.5.
     pub timing_format_version: u8,
@@ -30,7 +30,7 @@ pub struct PageA2h03hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: Calibration Date
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.2 · pdf_page: 73 · table: Table 13-4 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.2 · pdf_page: 74 · table: Table 13-4 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
     ///
     /// Recorded schema bounds: since 12.5.
     pub calibration_date_year: u8,
@@ -38,7 +38,7 @@ pub struct PageA2h03hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: MONTH = Byte132\[7..4\]
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.2 · pdf_page: 73 · table: Table 13-4 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.2 · pdf_page: 74 · table: Table 13-4 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
     ///
     /// Recorded schema bounds: since 12.5.
     pub calibration_date_month: u8,
@@ -46,7 +46,7 @@ pub struct PageA2h03hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: Upper four bits of day value
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.2 · pdf_page: 73 · table: Table 13-4 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.2 · pdf_page: 74 · table: Table 13-4 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
     ///
     /// Recorded schema bounds: since 12.5.
     pub calibration_date_day_high: u8,
@@ -54,7 +54,7 @@ pub struct PageA2h03hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: LSB of 5-bit day value
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.2 · pdf_page: 73 · table: Table 13-4 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.2 · pdf_page: 74 · table: Table 13-4 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
     ///
     /// Recorded schema bounds: since 12.5.
     pub calibration_date_day_low: bool,
@@ -62,7 +62,7 @@ pub struct PageA2h03hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: Sequence number for multiple calibrations on same day
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.2 · pdf_page: 73 · table: Table 13-4 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.2 · pdf_page: 74 · table: Table 13-4 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
     ///
     /// Recorded schema bounds: since 12.5.
     pub calibration_date_sequence: u8,
@@ -70,7 +70,7 @@ pub struct PageA2h03hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: Organization Unique Identifier / Company ID
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.3 · pdf_page: 74 · table: Table 13-5 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.3 · pdf_page: 75 · table: Table 13-5 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
     ///
     /// Recorded schema bounds: since 12.5.
     pub calibration_unique_identifier_oui: [u8; 3],
@@ -78,7 +78,7 @@ pub struct PageA2h03hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: Organization Specific Identifier
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.3 · pdf_page: 74 · table: Table 13-5 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3.3 · pdf_page: 75 · table: Table 13-5 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
     ///
     /// Recorded schema bounds: since 12.5.
     pub calibration_unique_identifier_osi: [u8; 3],
@@ -94,7 +94,7 @@ pub struct PageA2h03hHighAccuracyTiming {
     ///
     /// Recorded specification quotation: Common Header
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3 · pdf_page: 73 · table: Table 13-3 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 13.3 · pdf_page: 74 · table: Table 13-3 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'
     ///
     /// Recorded schema bounds: since 12.5.
     pub reserved_common_header: [u8; 9],

@@ -144,7 +144,7 @@ pub struct CmisPage00hAdministrative {
     ///
     /// Recorded specification quotation: 208-209 All reserved
     ///
-    /// Schema provenance (as recorded): section: §8.3.12 · table: Table 8-21 · pdf_page: 97
+    /// Schema provenance (as recorded): section: CMIS 4.0 § 8.3.12 · table: Table 8-21 · pdf_page: 97
     ///
     /// Recorded schema bounds: since 4.0, until 5.0.
     pub reserved_administrative_208_cmis4: u8,
@@ -218,7 +218,7 @@ pub struct CmisPage00hAdministrative {
     ///
     /// Recorded specification quotation: 213-220 Reserved
     ///
-    /// Schema provenance (as recorded): section: §8.3 · table: Table 8-15 · pdf_page: 94
+    /// Schema provenance (as recorded): section: CMIS 4.0 § 8.3 · table: Table 8-15 · pdf_page: 94
     ///
     /// Recorded schema bounds: since 4.0, until 5.0.
     pub reserved_administrative_213_bit7_cmis4: bool,
@@ -226,7 +226,7 @@ pub struct CmisPage00hAdministrative {
     ///
     /// Recorded specification quotation: 213-220 Reserved
     ///
-    /// Schema provenance (as recorded): section: §8.3 · table: Table 8-15 · pdf_page: 94
+    /// Schema provenance (as recorded): section: CMIS 4.0 § 8.3 · table: Table 8-15 · pdf_page: 94
     ///
     /// Recorded schema bounds: since 4.0, until 5.0.
     pub reserved_administrative_213_bits6_0_cmis4: u8,

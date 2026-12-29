@@ -215,7 +215,7 @@ fields:
     tags: [CMIS-LT, Trigger, Egress]
     scope: { lane: lane }
     flags: { is_required: false, is_readable: false, is_writable: true, is_ever_writable: true, is_dynamic: true }
-    provenance: { section: "OIF-CMIS-LT-01.0 § 6.2", pdf_page: 48, table: "Table 29" }
+    provenance: { section: "OIF-CMIS-LT-01.0 § 6.2", pdf_page: 47, table: "Table 29" }
 
   - name: reserved_249_255
     description: "Reserved bytes 249-255 (Table 29 lists 249-251 as Reserved, Table 8 lists 252-255 as Reserved; the parsed Table 29 row for 249-251 carries an unexplained WO/SC Adv. type marking, which is not recorded as a field here)."
@@ -227,4 +227,4 @@ fields:
     tags: []
     scope: { module: true }
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
-    provenance: { section: "OIF-CMIS-LT-01.0 § 6.2", pdf_page: 48, table: "Table 29" }
+    provenance: { section: "OIF-CMIS-LT-01.0 § 6.2", pdf_page: 47, table: "Table 29" }

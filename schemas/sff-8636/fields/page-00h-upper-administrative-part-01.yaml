@@ -23,7 +23,7 @@ fields:
       - { value: 1, name: class_5, description: "Power class 5, 4.0 W max" }
       - { value: 2, name: class_6, description: "Power class 6, 4.5 W max" }
       - { value: 3, name: class_7, description: "Power class 7, 5.0 W max" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.2", pdf_page: 46, table: "Table 6-16", quote: "Power Class" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.2", pdf_page: 48, table: "Table 6-16", quote: "Power Class" }
 
   - name: rx_cdr_present
     display_name: RxCDRPresent
@@ -55,7 +55,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.2", pdf_page: 46, table: "Table 6-16", quote: "CLEI code present in Page 02h" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.2", pdf_page: 48, table: "Table 6-16", quote: "CLEI code present in Page 02h" }
 
   - name: power_class_8_implemented
     display_name: PowerClass8Implemented
@@ -66,7 +66,7 @@ fields:
     template: capability_flag
     scope: { module: true }
     since: "2.11"
-    provenance: { section: "SFF-8636 v2.11 § 6.3.2", pdf_page: 46, table: "Table 6-16", quote: "Power Class 8 implemented", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10: power class 8 per SFF-8679" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.2", pdf_page: 48, table: "Table 6-16", quote: "Power Class 8 implemented", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10: power class 8 per SFF-8679" }
 
   - name: power_class_high
     display_name: ExtIdentifierPowerClassHigh
@@ -81,7 +81,7 @@ fields:
       - { value: 1, name: class_2, description: "Power class 2, 2.0 W max" }
       - { value: 2, name: class_3, description: "Power class 3, 2.5 W max" }
       - { value: 3, name: class_4_or_higher, description: "Power class 4 or higher, 3.5 W or more" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.2", pdf_page: 46, table: "Table 6-16", quote: "Extended Identifier Values" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.2", pdf_page: 48, table: "Table 6-16", quote: "Extended Identifier Values" }
 
   - name: connector_type
     display_name: ConnectorType
@@ -104,7 +104,7 @@ fields:
     template: capability_flag
     scope: { module: true }
     behavior: { interpretation_dispatch: "sff8024_identifier_copy", extended_code_field: ext_spec_compliance }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "Extended: See section 6.3.23." }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "Extended: See section 6.3.23." }
 
   - name: compliance_10gbase_lrm
     display_name: Compliance10GBASELRM
@@ -114,7 +114,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "10GBASE-LRM" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "10GBASE-LRM" }
 
   - name: compliance_10gbase_lr
     display_name: Compliance10GBASELR
@@ -124,7 +124,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "10GBASE-LR" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "10GBASE-LR" }
 
   - name: compliance_10gbase_sr
     display_name: Compliance10GBASESR
@@ -134,7 +134,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "10GBASE-SR" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "10GBASE-SR" }
 
   - name: compliance_40gbase_cr4
     display_name: Compliance40GBASECR4
@@ -144,7 +144,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "40GBASE-CR4" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "40GBASE-CR4" }
 
   - name: compliance_40gbase_sr4
     display_name: Compliance40GBASESR4
@@ -154,7 +154,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "40GBASE-SR4" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "40GBASE-SR4" }
 
   - name: compliance_40gbase_lr4
     display_name: Compliance40GBASELR4
@@ -164,7 +164,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "40GBASE-LR4" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "40GBASE-LR4" }
 
   - name: compliance_40g_active_cable
     display_name: Compliance40GActiveCable
@@ -174,7 +174,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "40G Active Cable" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "40G Active Cable" }
 
   - name: compliance_oc48_long_reach
     display_name: ComplianceOC48LongReach
@@ -184,7 +184,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "OC-48 long reach" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "OC-48 long reach" }
 
   - name: compliance_oc48_intermediate_reach
     display_name: ComplianceOC48IntermediateReach
@@ -194,7 +194,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "OC-48 intermediate reach" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "OC-48 intermediate reach" }
 
   - name: compliance_oc48_short_reach
     display_name: ComplianceOC48ShortReach
@@ -204,7 +204,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "OC-48 short reach" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "OC-48 short reach" }
 
   - name: compliance_sas_rate
     display_name: ComplianceSASRate<rate>
@@ -220,7 +220,7 @@ fields:
       - { value: 1, name: sas_12gbps, description: "SAS 12.0 Gbps" }
       - { value: 2, name: sas_6gbps, description: "SAS 6.0 Gbps" }
       - { value: 3, name: sas_3gbps, description: "SAS 3.0 Gbps" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "SAS/SATA compliance codes" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "SAS/SATA compliance codes" }
 
   - name: compliance_1000base
     display_name: Compliance1000BASE<kind>
@@ -236,4 +236,4 @@ fields:
       - { value: 1, name: cx, description: "1000BASE-CX" }
       - { value: 2, name: lx, description: "1000BASE-LX" }
       - { value: 3, name: sx, description: "1000BASE-SX" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "Gigabit Ethernet compliance codes" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "Gigabit Ethernet compliance codes" }

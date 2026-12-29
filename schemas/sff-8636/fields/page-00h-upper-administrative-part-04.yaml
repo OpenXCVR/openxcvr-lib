@@ -22,7 +22,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 55, table: "Table 6-24", quote: "Temperature monitoring implemented" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 56, table: "Table 6-24", quote: "Temperature monitoring implemented" }
 
   - name: voltage_monitoring_implemented
     changed_in: *diag_type_passive
@@ -33,7 +33,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 55, table: "Table 6-24", quote: "Supply voltage monitoring implemented" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 56, table: "Table 6-24", quote: "Supply voltage monitoring implemented" }
 
   - name: rx_power_average
     changed_in: *diag_type_passive
@@ -47,7 +47,7 @@ fields:
     enum_inline:
       - { value: 0, name: oma, description: "Received power measured as OMA" }
       - { value: 1, name: average_power, description: "Received power measured as average power" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 55, table: "Table 6-24", quote: "Received power measurement type" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 56, table: "Table 6-24", quote: "Received power measurement type" }
 
   - name: tx_power_monitoring_implemented
     changed_in: *diag_type_passive
@@ -59,7 +59,7 @@ fields:
     template: capability_flag
     scope: { module: true }
     since: "2.0"
-    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 55, table: "Table 6-24", quote: "Transmitter power measurement supported", lineage: "SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Address 220 bit 2 to identify Tx Power diagnostic monitoring supported'" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 56, table: "Table 6-24", quote: "Transmitter power measurement supported", lineage: "SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Address 220 bit 2 to identify Tx Power diagnostic monitoring supported'" }
 
   - name: enhanced_option
     display_name: EnhancedOption<option>
@@ -75,7 +75,7 @@ fields:
       - { value: 1, name: extended_rate_select_declaration, description: "Extended rate selection declaration implemented" }
       - { value: 2, name: tc_readiness_flag, description: "TC readiness flag implemented" }
       - { value: 3, name: software_reset, description: "Software reset implemented" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.28", pdf_page: 56, table: "Table 6-25", quote: "Enhanced Options" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.28", pdf_page: 57, table: "Table 6-25", quote: "Enhanced Options" }
 
   # Catalog evidence for controls, not an additional decoded value.
   - name: software_reset_implemented
@@ -101,7 +101,7 @@ fields:
     encoding: { kind: scaled_unsigned, lsb_units: "250 MBd" }
     template: operational_parameter
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.28", pdf_page: 56, table: "Table 6-26", quote: "Extended Baud Rate: Nominal" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.28", pdf_page: 57, table: "Table 6-26", quote: "Extended Baud Rate: Nominal" }
 
   - name: cc_ext
     display_name: CC_EXT
@@ -131,7 +131,7 @@ fields:
     type: bitmap
     template: reserved
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "Reserved" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "Reserved" }
 
   - name: reserved_compliance_sas_low_bits
     display_name: ReservedComplianceSasLowBits
@@ -141,7 +141,7 @@ fields:
     type: bitmap
     template: reserved
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "Reserved" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "Reserved" }
 
   - name: reserved_extended_rate_select
     display_name: ReservedExtendedRateSelect
@@ -151,7 +151,7 @@ fields:
     type: bitmap
     template: reserved
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.7", pdf_page: 49, table: "Table 6-18", quote: "Reserved" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.7", pdf_page: 50, table: "Table 6-18", quote: "Reserved" }
 
   - name: reserved_diagnostic_monitoring_type
     changed_in: *diag_type_passive
@@ -162,7 +162,7 @@ fields:
     type: bitmap
     template: reserved
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 55, table: "Table 6-24", quote: "Reserved" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.27", pdf_page: 56, table: "Table 6-24", quote: "Reserved" }
 
   - name: reserved_diagnostic_monitoring_type_low
     display_name: ReservedDiagnosticMonitoringTypeLow
@@ -184,4 +184,4 @@ fields:
     type: bitmap
     template: reserved
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.28", pdf_page: 56, table: "Table 6-25", quote: "Reserved" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.28", pdf_page: 57, table: "Table 6-25", quote: "Reserved" }

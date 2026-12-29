@@ -5,7 +5,7 @@
     "address_change_required": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 34,
+        "pdf_page": 33,
         "quote": "Address change required",
         "section": "SFF-8472 v12.5a § 8.8",
         "table": "Table 8-5"
@@ -89,7 +89,7 @@
       "contentEncoding": "base64",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 34,
+        "pdf_page": 33,
         "quote": "Diagnostic Monitoring Type",
         "section": "SFF-8472 v12.5a § 8.8",
         "table": "Table 8-5"
@@ -98,7 +98,7 @@
     "digital_diagnostics_implemented": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 34,
+        "pdf_page": 33,
         "quote": "Digital diagnostic monitoring implemented",
         "section": "SFF-8472 v12.5a § 8.8",
         "table": "Table 8-5"
@@ -130,7 +130,7 @@
     "extended_identifier": {
       "$ref": "../enums/sff8472_extended_identifier.schema.json",
       "x-openxcvr-provenance": {
-        "pdf_page": 21,
+        "pdf_page": 22,
         "quote": "Physical Device Extended Identifier Values",
         "section": "SFF-8472 v12.5a § 5.2",
         "table": "Table 5-2"
@@ -147,7 +147,7 @@
     "externally_calibrated": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 34,
+        "pdf_page": 33,
         "quote": "Externally calibrated",
         "section": "SFF-8472 v12.5a § 8.8",
         "table": "Table 8-5"
@@ -166,7 +166,7 @@
     "internally_calibrated": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 34,
+        "pdf_page": 33,
         "quote": "Internally calibrated",
         "section": "SFF-8472 v12.5a § 8.8",
         "table": "Table 8-5"
@@ -290,7 +290,7 @@
     "rate_identifier": {
       "$ref": "../enums/sff8472_rate_identifier.schema.json",
       "x-openxcvr-provenance": {
-        "pdf_page": 26,
+        "pdf_page": 27,
         "quote": "Rate Identifier",
         "section": "SFF-8472 v12.5a § 5.7",
         "table": "Table 5-6"
@@ -300,7 +300,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Added bit to advertisement for Remote Performance Monitoring Registers, in A0h Byte 92 Table 8-5'",
-        "pdf_page": 34,
+        "pdf_page": 33,
         "quote": "Remote Performance Monitoring implemented",
         "section": "SFF-8472 v12.5a § 8.8",
         "table": "Table 8-5"
@@ -310,7 +310,7 @@
     "rx_power_average": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 34,
+        "pdf_page": 33,
         "quote": "Received power measurement type",
         "section": "SFF-8472 v12.5a § 8.8",
         "table": "Table 8-5"
@@ -328,7 +328,7 @@
     "sff8472_compliance": {
       "$ref": "../enums/sff8472_compliance_code.schema.json",
       "x-openxcvr-provenance": {
-        "pdf_page": 34,
+        "pdf_page": 35,
         "quote": "SFF-8472 Compliance",
         "section": "SFF-8472 v12.5a § 8.11",
         "table": "Table 8-8"
@@ -373,7 +373,7 @@
       "minItems": 64,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 22,
+        "pdf_page": 23,
         "quote": "Transceiver Compliance Codes",
         "section": "SFF-8472 v12.5a § 5.4",
         "table": "Table 5-3"

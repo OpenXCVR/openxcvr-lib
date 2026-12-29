@@ -86,7 +86,7 @@ fields:
     until: "2.11"
     provenance:
       section: "SFF-8636 Rev 2.9 § 6.2.6"
-      pdf_page: 37
+      pdf_page: 36
       table: "Table 6-9"
       quote: "Software Application Select per SFF-8079, Rx channels"
       lineage: "SFF-8636 Rev 2.9 Table 5-3/6-9; removed in Rev 2.10 — v2.11 Table 6-10 byte 89-92: 'Prior to Rev 2.10 used for SFF-8079' (tier-2 legacy window, 2.9 PDF)"
@@ -102,7 +102,7 @@ fields:
     until: "2.11"
     provenance:
       section: "SFF-8636 Rev 2.9 § 6.2.6"
-      pdf_page: 37
+      pdf_page: 36
       table: "Table 6-9"
       quote: "Software Application Select per SFF-8079, Tx channels"
       lineage: "SFF-8636 Rev 2.9 Table 5-3/6-9; removed in Rev 2.10 — v2.11 Table 6-10 reserves bytes 94-97 (tier-2 legacy window, 2.9 PDF)"

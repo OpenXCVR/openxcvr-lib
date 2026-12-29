@@ -78,7 +78,7 @@ pub struct Sff8636Page20hPam4Monitoring1 {
     ///
     /// Recorded specification quotation: Threshold ID
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.5 · pdf_page: 73 · table: Table 6-42 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.5 · pdf_page: 74 · table: Table 6-42 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub parameter_threshold_id: [u8; 24],
@@ -86,7 +86,7 @@ pub struct Sff8636Page20hPam4Monitoring1 {
     ///
     /// Recorded specification quotation: Parameter monitored at
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.5 · pdf_page: 73 · table: Table 6-42 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.5 · pdf_page: 74 · table: Table 6-42 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub parameter_channel_specific: [bool; 24],
@@ -94,7 +94,7 @@ pub struct Sff8636Page20hPam4Monitoring1 {
     ///
     /// Recorded specification quotation: Channel number
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.5 · pdf_page: 73 · table: Table 6-42 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.5 · pdf_page: 74 · table: Table 6-42 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub parameter_channel: [u8; 24],
@@ -102,7 +102,7 @@ pub struct Sff8636Page20hPam4Monitoring1 {
     ///
     /// Recorded specification quotation: Parameter Type Enumeration
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.5 · pdf_page: 73 · table: Table 6-43 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.5 · pdf_page: 74 · table: Table 6-43 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub parameter_type: [Sff8636Pam4ParameterType; 24],
@@ -110,7 +110,7 @@ pub struct Sff8636Page20hPam4Monitoring1 {
     ///
     /// Recorded specification quotation: Lane Mapping Enumeration
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.6 · pdf_page: 74 · table: Table 6-45 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.6 · pdf_page: 75 · table: Table 6-45 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub electrical_to_optical_lane_mapping: [Sff8636Pam4LaneMapping; 4],
@@ -118,7 +118,7 @@ pub struct Sff8636Page20hPam4Monitoring1 {
     ///
     /// Recorded specification quotation: Reset error counters
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.7 · pdf_page: 75 · table: Table 6-46 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.7 · pdf_page: 76 · table: Table 6-46 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub error_counter_reset: bool,
@@ -126,7 +126,7 @@ pub struct Sff8636Page20hPam4Monitoring1 {
     ///
     /// Recorded specification quotation: Reserved
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.5 · pdf_page: 73 · table: Table 6-42 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.5 · pdf_page: 74 · table: Table 6-42 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub reserved_parameter_config_bit_3: [bool; 24],
@@ -134,7 +134,7 @@ pub struct Sff8636Page20hPam4Monitoring1 {
     ///
     /// Recorded specification quotation: Other Configuration Registers
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.7 · pdf_page: 75 · table: Table 6-46 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.7 · pdf_page: 76 · table: Table 6-46 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub reserved_other_config_251_255: [u8; 5],

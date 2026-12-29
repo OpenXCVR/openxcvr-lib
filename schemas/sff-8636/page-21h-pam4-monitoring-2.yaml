@@ -7,7 +7,7 @@ spec:
   revision: "2.11"
 provenance:
   spec: SFF-8636 v2.11 § 6.7.2.8
-  pdf_pages: [76]
+  pdf_pages: [77]
 page_address: 21h
 size_bytes: 128
 present_when: { field: "page_00h_upper_administrative.option_control_or_flag_support[pages_20h_21h_implemented]", equals: true }
@@ -25,7 +25,7 @@ fields:
     behavior:
       decode_type_source: "page_20h_pam4_monitoring_1.parameter_type entries whose parameter_threshold_id selects this threshold_set"
       threshold_order: "alarm high, alarm low, warning high, warning low"
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.8", pdf_page: 76, table: "Table 6-47", quote: "High Alarm Threshold", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.8", pdf_page: 77, table: "Table 6-47", quote: "High Alarm Threshold", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: pam4_threshold_low_alarm
     since: "2.11"
@@ -39,7 +39,7 @@ fields:
     behavior:
       decode_type_source: "page_20h_pam4_monitoring_1.parameter_type entries whose parameter_threshold_id selects this threshold_set"
       threshold_order: "alarm high, alarm low, warning high, warning low"
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.8", pdf_page: 76, table: "Table 6-47", quote: "Low Alarm Threshold", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.8", pdf_page: 77, table: "Table 6-47", quote: "Low Alarm Threshold", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: pam4_threshold_high_warning
     since: "2.11"
@@ -53,7 +53,7 @@ fields:
     behavior:
       decode_type_source: "page_20h_pam4_monitoring_1.parameter_type entries whose parameter_threshold_id selects this threshold_set"
       threshold_order: "alarm high, alarm low, warning high, warning low"
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.8", pdf_page: 76, table: "Table 6-47", quote: "High Warning Threshold", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.8", pdf_page: 77, table: "Table 6-47", quote: "High Warning Threshold", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: pam4_threshold_low_warning
     since: "2.11"
@@ -67,4 +67,4 @@ fields:
     behavior:
       decode_type_source: "page_20h_pam4_monitoring_1.parameter_type entries whose parameter_threshold_id selects this threshold_set"
       threshold_order: "alarm high, alarm low, warning high, warning low"
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.8", pdf_page: 76, table: "Table 6-47", quote: "Low Warning Threshold", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.8", pdf_page: 77, table: "Table 6-47", quote: "Low Warning Threshold", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }

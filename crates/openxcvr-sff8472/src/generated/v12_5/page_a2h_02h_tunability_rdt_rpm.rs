@@ -102,7 +102,7 @@ pub struct PageA2h02hTunabilityRdtRpm {
     ///
     /// Recorded specification quotation: Most Recent Rx RPM MSG message value
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 12.3.3 · pdf_page: 60 · table: Table 12-7 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 12.3.3 · pdf_page: 59 · table: Table 12-7 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)
     ///
     /// Recorded schema bounds: since 12.5.
     pub rpm_last_rx_msg_content: [u8; 3],
@@ -110,7 +110,7 @@ pub struct PageA2h02hTunabilityRdtRpm {
     ///
     /// Recorded specification quotation: Most Recent Rx RPM TOM value
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 12.3.3 · pdf_page: 60 · table: Table 12-7 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 12.3.3 · pdf_page: 59 · table: Table 12-7 · lineage: SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)
     ///
     /// Recorded schema bounds: since 12.5.
     pub rpm_last_rx_tom_value: u16,

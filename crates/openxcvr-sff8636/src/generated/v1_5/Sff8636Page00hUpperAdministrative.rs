@@ -20,7 +20,7 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded specification quotation: Power Class
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.2 · pdf_page: 46 · table: Table 6-16
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.2 · pdf_page: 48 · table: Table 6-16
     pub power_class_low: u8,
     /// Description: not recorded.
     ///
@@ -38,13 +38,13 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded specification quotation: CLEI code present in Page 02h
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.2 · pdf_page: 46 · table: Table 6-16
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.2 · pdf_page: 48 · table: Table 6-16
     pub clei_present: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Extended Identifier Values
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.2 · pdf_page: 46 · table: Table 6-16
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.2 · pdf_page: 48 · table: Table 6-16
     pub power_class_high: u8,
     /// Description: not recorded.
     ///
@@ -56,115 +56,115 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded specification quotation: Extended: See section 6.3.23.
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_extended: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: 10GBASE-LRM
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_10gbase_lrm: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: 10GBASE-LR
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_10gbase_lr: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: 10GBASE-SR
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_10gbase_sr: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: 40GBASE-CR4
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_40gbase_cr4: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: 40GBASE-SR4
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_40gbase_sr4: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: 40GBASE-LR4
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_40gbase_lr4: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: 40G Active Cable
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_40g_active_cable: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: OC-48 long reach
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_oc48_long_reach: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: OC-48 intermediate reach
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_oc48_intermediate_reach: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: OC-48 short reach
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_oc48_short_reach: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: SAS/SATA compliance codes
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_sas_rate: [bool; 4],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Gigabit Ethernet compliance codes
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_1000base: [bool; 4],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Fibre Channel link length
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_fibre_channel_link_length: [bool; 5],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Fibre Channel transmitter technology
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_fc_longwave_laser: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Fibre Channel transmitter technology
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_fc_electrical_inter_enclosure: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Fibre Channel transmitter technology
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_fc_electrical_intra_enclosure: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Fibre Channel transmitter technology
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_fc_shortwave_laser_without_ofc: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Fibre Channel transmitter technology
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 48 · table: Table 6-17
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.4 · pdf_page: 49 · table: Table 6-17
     pub compliance_fc_shortwave_laser_with_ofc: bool,
     /// Description: not recorded.
     ///
@@ -232,31 +232,31 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded specification quotation: Transmitter technology
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.13 · pdf_page: 51 · table: Table 6-20
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.13 · pdf_page: 52 · table: Table 6-20
     pub device_technology: Sff8636DeviceTechnology,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Active wavelength control
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.13 · pdf_page: 51 · table: Table 6-19
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.13 · pdf_page: 52 · table: Table 6-19
     pub active_wavelength_control: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Cooled transmitter
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.13 · pdf_page: 51 · table: Table 6-19
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.13 · pdf_page: 52 · table: Table 6-19
     pub cooled_transmitter: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: APD detector
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.13 · pdf_page: 51 · table: Table 6-19
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.13 · pdf_page: 52 · table: Table 6-19
     pub apd_detector: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Transmitter tunable
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.13 · pdf_page: 51 · table: Table 6-19
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.13 · pdf_page: 52 · table: Table 6-19
     pub transmitter_tunable: bool,
     /// Description: not recorded.
     ///
@@ -268,7 +268,7 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded specification quotation: Extended Module Code Values
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.15 · pdf_page: 51 · table: Table 6-21
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.15 · pdf_page: 53 · table: Table 6-21
     pub infiniband_compliance: [bool; 6],
     /// Description: not recorded.
     ///
@@ -324,25 +324,25 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded specification quotation: Tx input equalizers fixed-programmable settings
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.24 · pdf_page: 54 · table: Table 6-22
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.24 · pdf_page: 55 · table: Table 6-22
     pub tx_fixed_equalizer_capable: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Rx output emphasis fixed-programmable settings
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.24 · pdf_page: 54 · table: Table 6-22
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.24 · pdf_page: 55 · table: Table 6-22
     pub rx_output_emphasis_capable: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Rx output amplitude fixed-programmable settings
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.24 · pdf_page: 54 · table: Table 6-22
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.24 · pdf_page: 55 · table: Table 6-22
     pub rx_output_amplitude_capable: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Optional features implemented
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.24 · pdf_page: 54 · table: Table 6-22
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.24 · pdf_page: 55 · table: Table 6-22
     pub option_control_or_flag_support: [bool; 16],
     /// Description: not recorded.
     ///
@@ -378,25 +378,25 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded specification quotation: Temperature monitoring implemented
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.27 · pdf_page: 55 · table: Table 6-24
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.27 · pdf_page: 56 · table: Table 6-24
     pub temperature_monitoring_implemented: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Supply voltage monitoring implemented
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.27 · pdf_page: 55 · table: Table 6-24
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.27 · pdf_page: 56 · table: Table 6-24
     pub voltage_monitoring_implemented: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Received power measurement type
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.27 · pdf_page: 55 · table: Table 6-24
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.27 · pdf_page: 56 · table: Table 6-24
     pub rx_power_average: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Enhanced Options
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.28 · pdf_page: 56 · table: Table 6-25
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.28 · pdf_page: 57 · table: Table 6-25
     pub enhanced_option: [bool; 4],
     /// Description: not recorded.
     ///
@@ -404,7 +404,7 @@ pub struct Sff8636Page00hUpperAdministrative {
     ///
     /// Recorded specification quotation: Extended Baud Rate: Nominal
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.28 · pdf_page: 56 · table: Table 6-26
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.3.28 · pdf_page: 57 · table: Table 6-26
     pub ext_baud_rate: u8,
     /// Description: not recorded.
     ///

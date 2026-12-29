@@ -129,7 +129,7 @@
       "description": "Bit mask. Writing a value with bit k set, 0 <= k <= 7, resets the acquisition counter for host lane number k+1.",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 314,
+        "pdf_page": 313,
         "quote": "ResetAcquisitionCountersTx: Bit mask. Writing a value with bit k set, where 0 <= k <= 7, resets the acquisition counter for host lane number k+1.",
         "section": "CMIS 5.4 § 8.30",
         "table": "Table 8-189"
@@ -141,7 +141,7 @@
       "description": "Bit mask. Writing a value with bit k set, 0 <= k <= 7, resets the acquisition counter for the media side data path with DPID (or NPID) k+1.",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 314,
+        "pdf_page": 313,
         "quote": "ResetDpAcquisitionCountersRx: Bit mask. Writing a value with bit k set, where 0 <= k <= 7, resets the acquisition counter for media side data path with DPID (or NPID) k+1.",
         "section": "CMIS 5.4 § 8.30",
         "table": "Table 8-189"
@@ -153,7 +153,7 @@
       "description": "Bit mask. Writing a value with bit k set, 0 <= k <= 7, resets the acquisition counter for the host side data path with DPID k+1.",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 314,
+        "pdf_page": 313,
         "quote": "ResetDpAcquisitionCountersTx: Bit mask. Writing a value with bit k set, where 0 <= k <= 7, resets the acquisition counter for host side data path with DPID k+1.",
         "section": "CMIS 5.4 § 8.30",
         "table": "Table 8-189"

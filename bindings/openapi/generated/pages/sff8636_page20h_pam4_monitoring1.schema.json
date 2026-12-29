@@ -13,7 +13,7 @@
       "type": "array",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)",
-        "pdf_page": 74,
+        "pdf_page": 75,
         "quote": "Lane Mapping Enumeration",
         "section": "SFF-8636 v2.11 § 6.7.2.6",
         "table": "Table 6-45"
@@ -24,7 +24,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)",
-        "pdf_page": 75,
+        "pdf_page": 76,
         "quote": "Reset error counters",
         "section": "SFF-8636 v2.11 § 6.7.2.7",
         "table": "Table 6-46"
@@ -186,7 +186,7 @@
       "type": "array",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "Channel number",
         "section": "SFF-8636 v2.11 § 6.7.2.5",
         "table": "Table 6-42"
@@ -202,7 +202,7 @@
       "type": "array",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "Parameter monitored at",
         "section": "SFF-8636 v2.11 § 6.7.2.5",
         "table": "Table 6-42"
@@ -220,7 +220,7 @@
       "type": "array",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "Threshold ID",
         "section": "SFF-8636 v2.11 § 6.7.2.5",
         "table": "Table 6-42"
@@ -236,7 +236,7 @@
       "type": "array",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "Parameter Type Enumeration",
         "section": "SFF-8636 v2.11 § 6.7.2.5",
         "table": "Table 6-43"
@@ -248,7 +248,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)",
-        "pdf_page": 75,
+        "pdf_page": 76,
         "quote": "Reserved",
         "section": "SFF-8636 v2.11 § 6.7.2.7",
         "table": "Table 6-46"
@@ -260,7 +260,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)",
-        "pdf_page": 75,
+        "pdf_page": 76,
         "quote": "Other Configuration Registers",
         "section": "SFF-8636 v2.11 § 6.7.2.7",
         "table": "Table 6-46"
@@ -276,7 +276,7 @@
       "type": "array",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "Reserved",
         "section": "SFF-8636 v2.11 § 6.7.2.5",
         "table": "Table 6-42"

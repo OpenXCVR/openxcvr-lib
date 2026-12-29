@@ -103,7 +103,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Initialization complete flag to Byte 6 bit 0'",
-        "pdf_page": 32,
+        "pdf_page": 33,
         "quote": "Init Complete Flag",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-6"
@@ -148,7 +148,7 @@
       "x-openxcvr-lsb-units": "0.1 W",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising Max Power Consumption at byte 107'; byte 107 reserved in the Rev 1.7 map",
-        "pdf_page": 43,
+        "pdf_page": 44,
         "quote": "Maximum power consumption of module",
         "section": "SFF-8636 v2.11 § 6.2.9",
         "table": "Table 6-14"
@@ -270,7 +270,7 @@
       "type": "integer",
       "x-openxcvr-lsb-units": "10 ns",
       "x-openxcvr-provenance": {
-        "pdf_page": 43,
+        "pdf_page": 44,
         "quote": "Propagation Delay",
         "section": "SFF-8636 v2.11 § 6.2.9",
         "table": "Table 6-14"
@@ -376,7 +376,7 @@
       "$ref": "../enums/sff8636_revision_compliance.schema.json",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 1.4: 'Added Revision Compliance Byte'",
-        "pdf_page": 31,
+        "pdf_page": 32,
         "quote": "Revision Compliance",
         "section": "SFF-8636 v2.11 § 6.2.2",
         "table": "Table 6-4"
@@ -405,7 +405,7 @@
       "minItems": 4,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 32,
+        "pdf_page": 33,
         "quote": "Latched Rx CDR loss-of-lock",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-5"
@@ -433,7 +433,7 @@
       "minItems": 4,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 32,
+        "pdf_page": 33,
         "quote": "Latched Rx LOS indicator",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-5"
@@ -461,7 +461,7 @@
       "minItems": 16,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 33,
+        "pdf_page": 34,
         "quote": "Channel Monitor Interrupt Flags",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-7"
@@ -531,7 +531,7 @@
       "type": "array",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.9 Table 5-3/6-9; removed in Rev 2.10 — v2.11 Table 6-10 byte 89-92: 'Prior to Rev 2.10 used for SFF-8079' (tier-2 legacy window, 2.9 PDF)",
-        "pdf_page": 37,
+        "pdf_page": 36,
         "quote": "Software Application Select per SFF-8079, Rx channels",
         "section": "SFF-8636 Rev 2.9 § 6.2.6",
         "table": "Table 6-9"
@@ -549,7 +549,7 @@
       "type": "array",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.9 Table 5-3/6-9; removed in Rev 2.10 — v2.11 Table 6-10 reserves bytes 94-97 (tier-2 legacy window, 2.9 PDF)",
-        "pdf_page": 37,
+        "pdf_page": 36,
         "quote": "Software Application Select per SFF-8079, Tx channels",
         "section": "SFF-8636 Rev 2.9 § 6.2.6",
         "table": "Table 6-9"
@@ -583,7 +583,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.9 publication: 'Added byte 6, bit 1 for TEC readiness flag'",
-        "pdf_page": 32,
+        "pdf_page": 33,
         "quote": "TC Readiness Flag",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-6"
@@ -607,7 +607,7 @@
       "minItems": 4,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 32,
+        "pdf_page": 33,
         "quote": "Free Side Monitor Interrupt Flags",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-6"
@@ -661,7 +661,7 @@
       "type": "array",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Tx Adaptive EQ Fault flag'; reserved in the Rev 1.7 map",
-        "pdf_page": 32,
+        "pdf_page": 33,
         "quote": "Latched Tx input Adaptive EQ fault",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-5"
@@ -692,7 +692,7 @@
       "minItems": 16,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 33,
+        "pdf_page": 34,
         "quote": "Channel Monitor Interrupt Flags",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-7"
@@ -737,7 +737,7 @@
       "minItems": 4,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 32,
+        "pdf_page": 33,
         "quote": "Latched Tx CDR loss-of-lock",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-5"
@@ -779,7 +779,7 @@
       "minItems": 4,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 32,
+        "pdf_page": 33,
         "quote": "Latched Tx transmitter fault",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-5"
@@ -807,7 +807,7 @@
       "minItems": 4,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 32,
+        "pdf_page": 33,
         "quote": "Latched Tx LOS indicator",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-5"
@@ -835,7 +835,7 @@
       "minItems": 16,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 33,
+        "pdf_page": 34,
         "quote": "Channel Monitor Interrupt Flags",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-7"
@@ -893,7 +893,7 @@
       "minItems": 4,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 32,
+        "pdf_page": 33,
         "quote": "Free Side Monitor Interrupt Flags",
         "section": "SFF-8636 v2.11 § 6.2.3",
         "table": "Table 6-6"

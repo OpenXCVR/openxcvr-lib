@@ -153,7 +153,7 @@ fields:
     template: capability_advertisement
     scope: { parameter: param }
     behavior: { value_range: "1..16 selects a threshold set on page 21h; 0 means not supported with parameter_type 0" }
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.5", pdf_page: 73, table: "Table 6-42", quote: "Threshold ID", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.5", pdf_page: 74, table: "Table 6-42", quote: "Threshold ID", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: parameter_channel_specific
     since: "2.11"
@@ -168,7 +168,7 @@ fields:
     enum_inline:
       - { value: 0, name: global_module, description: "Parameter monitored globally for the module" }
       - { value: 1, name: channel_specific, description: "Parameter monitored for a channel selected by bits 1:0" }
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.5", pdf_page: 73, table: "Table 6-42", quote: "Parameter monitored at", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.5", pdf_page: 74, table: "Table 6-42", quote: "Parameter monitored at", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: parameter_channel
     since: "2.11"
@@ -181,7 +181,7 @@ fields:
     template: capability_advertisement
     scope: { parameter: param }
     behavior: { channel_numbering: "0..3 encodes channels 1..4 when parameter_channel_specific is true" }
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.5", pdf_page: 73, table: "Table 6-42", quote: "Channel number", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.5", pdf_page: 74, table: "Table 6-42", quote: "Channel number", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: parameter_type
     since: "2.11"
@@ -193,7 +193,7 @@ fields:
     enum_ref: Sff8636Pam4ParameterType
     template: capability_advertisement
     scope: { parameter: param }
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.5", pdf_page: 73, table: "Table 6-43", quote: "Parameter Type Enumeration", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.5", pdf_page: 74, table: "Table 6-43", quote: "Parameter Type Enumeration", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: electrical_to_optical_lane_mapping
     since: "2.11"
@@ -207,7 +207,7 @@ fields:
     template: informational
     tags: [Information, PAM4]
     scope: { lane: lane }
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.6", pdf_page: 74, table: "Table 6-45", quote: "Lane Mapping Enumeration", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.6", pdf_page: 75, table: "Table 6-45", quote: "Lane Mapping Enumeration", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: error_counter_reset
     since: "2.11"
@@ -219,7 +219,7 @@ fields:
     template: control
     behavior: { write_trigger: self_clearing }
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.7", pdf_page: 75, table: "Table 6-46", quote: "Reset error counters", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.7", pdf_page: 76, table: "Table 6-46", quote: "Reset error counters", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: reserved_parameter_config_bit_3
     since: "2.11"
@@ -231,7 +231,7 @@ fields:
     type: bool
     template: reserved
     scope: { parameter: param }
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.5", pdf_page: 73, table: "Table 6-42", quote: "Reserved", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.5", pdf_page: 74, table: "Table 6-42", quote: "Reserved", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: reserved_other_config_250_low_bits
     since: "2.11"
@@ -245,7 +245,7 @@ fields:
     tags: [Reserved]
     scope: { module: true }
     flags: { is_required: false, is_readable: true, is_writable: true, is_ever_writable: false, is_dynamic: false }
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.7", pdf_page: 75, table: "Table 6-46", quote: "Reserved", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.7", pdf_page: 76, table: "Table 6-46", quote: "Reserved", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
 
   - name: reserved_other_config_251_255
     since: "2.11"
@@ -258,4 +258,4 @@ fields:
     tags: [Reserved]
     scope: { module: true }
     flags: { is_required: false, is_readable: true, is_writable: true, is_ever_writable: false, is_dynamic: false }
-    provenance: { section: "SFF-8636 v2.11 § 6.7.2.7", pdf_page: 75, table: "Table 6-46", quote: "Other Configuration Registers", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.7.2.7", pdf_page: 76, table: "Table 6-46", quote: "Other Configuration Registers", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)" }

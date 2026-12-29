@@ -103,7 +103,7 @@
         "pdf_page": 147,
         "quote": "S16 Aux1 Monitor (see Table 8-49) (Current Value).",
         "section": "§ 8.2.5",
-        "table": "Table 8-49"
+        "table": "Table 8-10"
       }
     },
     "aux2_mon_high_alarm_flag": {
@@ -178,7 +178,7 @@
         "pdf_page": 147,
         "quote": "S16 Aux2 Monitor (see Table 8-49) (Current Value).",
         "section": "§ 8.2.5",
-        "table": "Table 8-49"
+        "table": "Table 8-10"
       }
     },
     "aux3_mon_high_alarm_flag": {
@@ -253,7 +253,7 @@
         "pdf_page": 147,
         "quote": "S16 Aux3 Monitor (see Table 8-49) (Current Value).",
         "section": "§ 8.2.5",
-        "table": "Table 8-49"
+        "table": "Table 8-10"
       }
     },
     "bank_broadcast_enable": {

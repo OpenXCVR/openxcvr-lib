@@ -46,7 +46,7 @@ fields:
     template: operational_parameter
     scope: { module: true }
     since: "2.11"
-    provenance: { section: "SFF-8636 v2.11 § 6.2.9", pdf_page: 43, table: "Table 6-14", quote: "Maximum power consumption of module", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising Max Power Consumption at byte 107'; byte 107 reserved in the Rev 1.7 map" }
+    provenance: { section: "SFF-8636 v2.11 § 6.2.9", pdf_page: 44, table: "Table 6-14", quote: "Maximum power consumption of module", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising Max Power Consumption at byte 107'; byte 107 reserved in the Rev 1.7 map" }
 
   - name: propagation_delay
     display_name: PropagationDelay
@@ -56,7 +56,7 @@ fields:
     encoding: { kind: scaled_unsigned, lsb_units: "10 ns" }
     template: operational_parameter
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.2.9", pdf_page: 43, table: "Table 6-14", quote: "Propagation Delay" }
+    provenance: { section: "SFF-8636 v2.11 § 6.2.9", pdf_page: 44, table: "Table 6-14", quote: "Propagation Delay" }
 
   - name: advanced_low_power_mode
     display_name: AdvancedLowPowerMode

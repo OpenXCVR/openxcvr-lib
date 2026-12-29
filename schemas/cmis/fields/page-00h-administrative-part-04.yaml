@@ -444,7 +444,7 @@ fields:
       is_ever_writable: true
       is_dynamic: false
     provenance:
-      section: §8.3
+      section: CMIS 4.0 § 8.3
       table: Table 8-15
       pdf_page: 94
       quote: 213-220 Reserved
@@ -541,7 +541,7 @@ fields:
       is_ever_writable: true
       is_dynamic: false
     provenance:
-      section: §8.3
+      section: CMIS 4.0 § 8.3
       table: Table 8-15
       pdf_page: 94
       quote: 213-220 Reserved

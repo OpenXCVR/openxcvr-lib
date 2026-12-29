@@ -36,7 +36,7 @@
       "type": "integer",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "Upper four bits of day value",
         "section": "SFF-8472 v12.5a § 13.3.2",
         "table": "Table 13-4"
@@ -47,7 +47,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "LSB of 5-bit day value",
         "section": "SFF-8472 v12.5a § 13.3.2",
         "table": "Table 13-4"
@@ -60,7 +60,7 @@
       "type": "integer",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "MONTH = Byte132[7..4]",
         "section": "SFF-8472 v12.5a § 13.3.2",
         "table": "Table 13-4"
@@ -73,7 +73,7 @@
       "type": "integer",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "Sequence number for multiple calibrations on same day",
         "section": "SFF-8472 v12.5a § 13.3.2",
         "table": "Table 13-4"
@@ -86,7 +86,7 @@
       "type": "integer",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "Calibration Date",
         "section": "SFF-8472 v12.5a § 13.3.2",
         "table": "Table 13-4"
@@ -110,7 +110,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'",
-        "pdf_page": 74,
+        "pdf_page": 75,
         "quote": "Organization Specific Identifier",
         "section": "SFF-8472 v12.5a § 13.3.3",
         "table": "Table 13-5"
@@ -122,7 +122,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'",
-        "pdf_page": 74,
+        "pdf_page": 75,
         "quote": "Organization Unique Identifier / Company ID",
         "section": "SFF-8472 v12.5a § 13.3.3",
         "table": "Table 13-5"
@@ -274,7 +274,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "Common Header",
         "section": "SFF-8472 v12.5a § 13.3",
         "table": "Table 13-3"
@@ -393,7 +393,7 @@
       "type": "integer",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: 'Section 13. New High Accuracy Timing Specification, Calibration memory map'",
-        "pdf_page": 73,
+        "pdf_page": 74,
         "quote": "Memory map format version",
         "section": "SFF-8472 v12.5a § 13.3.1",
         "table": "Table 13-3"

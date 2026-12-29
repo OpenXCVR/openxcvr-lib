@@ -20,7 +20,7 @@ pub struct PageA0hBaseMemory {
     ///
     /// Recorded specification quotation: Physical Device Extended Identifier Values
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 5.2 · pdf_page: 21 · table: Table 5-2
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 5.2 · pdf_page: 22 · table: Table 5-2
     pub extended_identifier: Sff8472ExtendedIdentifier,
     /// Description: not recorded.
     ///
@@ -32,7 +32,7 @@ pub struct PageA0hBaseMemory {
     ///
     /// Recorded specification quotation: Transceiver Compliance Codes
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 5.4 · pdf_page: 22 · table: Table 5-3
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 5.4 · pdf_page: 23 · table: Table 5-3
     pub transceiver_compliance: [bool; 64],
     /// Description: not recorded.
     ///
@@ -52,7 +52,7 @@ pub struct PageA0hBaseMemory {
     ///
     /// Recorded specification quotation: Rate Identifier
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 5.7 · pdf_page: 26 · table: Table 5-6
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 5.7 · pdf_page: 27 · table: Table 5-6
     pub rate_identifier: Sff8472RateIdentifier,
     /// Description: not recorded.
     ///
@@ -224,31 +224,31 @@ pub struct PageA0hBaseMemory {
     ///
     /// Recorded specification quotation: Digital diagnostic monitoring implemented
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.8 · pdf_page: 34 · table: Table 8-5
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.8 · pdf_page: 33 · table: Table 8-5
     pub digital_diagnostics_implemented: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Internally calibrated
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.8 · pdf_page: 34 · table: Table 8-5
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.8 · pdf_page: 33 · table: Table 8-5
     pub internally_calibrated: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Externally calibrated
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.8 · pdf_page: 34 · table: Table 8-5
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.8 · pdf_page: 33 · table: Table 8-5
     pub externally_calibrated: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Received power measurement type
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.8 · pdf_page: 34 · table: Table 8-5
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.8 · pdf_page: 33 · table: Table 8-5
     pub rx_power_average: bool,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Address change required
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.8 · pdf_page: 34 · table: Table 8-5
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.8 · pdf_page: 33 · table: Table 8-5
     pub address_change_required: bool,
     /// Description: not recorded.
     ///
@@ -260,7 +260,7 @@ pub struct PageA0hBaseMemory {
     ///
     /// Recorded specification quotation: SFF-8472 Compliance
     ///
-    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.11 · pdf_page: 34 · table: Table 8-8
+    /// Schema provenance (as recorded): section: SFF-8472 v12.5a § 8.11 · pdf_page: 35 · table: Table 8-8
     pub sff8472_compliance: Sff8472ComplianceCode,
     /// Description: not recorded.
     ///

@@ -5,7 +5,7 @@
     "active_wavelength_control": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 51,
+        "pdf_page": 52,
         "quote": "Active wavelength control",
         "section": "SFF-8636 v2.11 § 6.3.13",
         "table": "Table 6-19"
@@ -14,7 +14,7 @@
     "apd_detector": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 51,
+        "pdf_page": 52,
         "quote": "APD detector",
         "section": "SFF-8636 v2.11 § 6.3.13",
         "table": "Table 6-19"
@@ -45,7 +45,7 @@
     "clei_present": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 46,
+        "pdf_page": 48,
         "quote": "CLEI code present in Page 02h",
         "section": "SFF-8636 v2.11 § 6.3.2",
         "table": "Table 6-16"
@@ -59,7 +59,7 @@
       "minItems": 4,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "Gigabit Ethernet compliance codes",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -68,7 +68,7 @@
     "compliance_10gbase_lr": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "10GBASE-LR",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -77,7 +77,7 @@
     "compliance_10gbase_lrm": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "10GBASE-LRM",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -86,7 +86,7 @@
     "compliance_10gbase_sr": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "10GBASE-SR",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -95,7 +95,7 @@
     "compliance_40g_active_cable": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "40G Active Cable",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -104,7 +104,7 @@
     "compliance_40gbase_cr4": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "40GBASE-CR4",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -113,7 +113,7 @@
     "compliance_40gbase_lr4": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "40GBASE-LR4",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -122,7 +122,7 @@
     "compliance_40gbase_sr4": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "40GBASE-SR4",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -131,7 +131,7 @@
     "compliance_extended": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "Extended: See section 6.3.23.",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -140,7 +140,7 @@
     "compliance_fc_electrical_inter_enclosure": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "Fibre Channel transmitter technology",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -149,7 +149,7 @@
     "compliance_fc_electrical_intra_enclosure": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "Fibre Channel transmitter technology",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -158,7 +158,7 @@
     "compliance_fc_longwave_laser": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "Fibre Channel transmitter technology",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -167,7 +167,7 @@
     "compliance_fc_shortwave_laser_with_ofc": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "Fibre Channel transmitter technology",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -176,7 +176,7 @@
     "compliance_fc_shortwave_laser_without_ofc": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "Fibre Channel transmitter technology",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -190,7 +190,7 @@
       "minItems": 5,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "Fibre Channel link length",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -227,7 +227,7 @@
     "compliance_oc48_intermediate_reach": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "OC-48 intermediate reach",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -236,7 +236,7 @@
     "compliance_oc48_long_reach": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "OC-48 long reach",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -245,7 +245,7 @@
     "compliance_oc48_short_reach": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "OC-48 short reach",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -259,7 +259,7 @@
       "minItems": 4,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "SAS/SATA compliance codes",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -277,7 +277,7 @@
     "cooled_transmitter": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 51,
+        "pdf_page": 52,
         "quote": "Cooled transmitter",
         "section": "SFF-8636 v2.11 § 6.3.13",
         "table": "Table 6-19"
@@ -334,7 +334,7 @@
       "minimum": 0,
       "type": "integer",
       "x-openxcvr-provenance": {
-        "pdf_page": 51,
+        "pdf_page": 52,
         "quote": "Transmitter technology",
         "section": "SFF-8636 v2.11 § 6.3.13",
         "table": "Table 6-20"
@@ -357,7 +357,7 @@
       "minItems": 4,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 56,
+        "pdf_page": 57,
         "quote": "Enhanced Options",
         "section": "SFF-8636 v2.11 § 6.3.28",
         "table": "Table 6-25"
@@ -369,7 +369,7 @@
       "type": "integer",
       "x-openxcvr-lsb-units": "250 MBd",
       "x-openxcvr-provenance": {
-        "pdf_page": 56,
+        "pdf_page": 57,
         "quote": "Extended Baud Rate: Nominal",
         "section": "SFF-8636 v2.11 § 6.3.28",
         "table": "Table 6-26"
@@ -390,7 +390,7 @@
       "type": "integer",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.0: 'Added Version 2 to address 141' (Version 2 Rate Select)",
-        "pdf_page": 49,
+        "pdf_page": 50,
         "quote": "Extended Rate Select Compliance",
         "section": "SFF-8636 v2.11 § 6.3.7",
         "table": "Table 6-18"
@@ -405,7 +405,7 @@
       "minItems": 6,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 51,
+        "pdf_page": 53,
         "quote": "Extended Module Code Values",
         "section": "SFF-8636 v2.11 § 6.3.15",
         "table": "Table 6-21"
@@ -415,7 +415,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising bits at Page 00h, Byte 193, bits 6-5' per SFF-8679",
-        "pdf_page": 54,
+        "pdf_page": 55,
         "quote": "IntL/RxLOSL output signal is configurable",
         "section": "SFF-8636 v2.11 § 6.3.24",
         "table": "Table 6-22"
@@ -504,7 +504,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising bits at Page 00h, Byte 193, bits 6-5' per SFF-8679",
-        "pdf_page": 54,
+        "pdf_page": 55,
         "quote": "LPMode/TxDis input signal is configurable",
         "section": "SFF-8636 v2.11 § 6.3.24",
         "table": "Table 6-22"
@@ -543,7 +543,7 @@
       "minItems": 16,
       "type": "array",
       "x-openxcvr-provenance": {
-        "pdf_page": 54,
+        "pdf_page": 55,
         "quote": "Optional features implemented",
         "section": "SFF-8636 v2.11 § 6.3.24",
         "table": "Table 6-22"
@@ -553,7 +553,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.10: power class 8 per SFF-8679",
-        "pdf_page": 46,
+        "pdf_page": 48,
         "quote": "Power Class 8 implemented",
         "section": "SFF-8636 v2.11 § 6.3.2",
         "table": "Table 6-16"
@@ -565,7 +565,7 @@
       "minimum": 0,
       "type": "integer",
       "x-openxcvr-provenance": {
-        "pdf_page": 46,
+        "pdf_page": 48,
         "quote": "Extended Identifier Values",
         "section": "SFF-8636 v2.11 § 6.3.2",
         "table": "Table 6-16"
@@ -576,7 +576,7 @@
       "minimum": 0,
       "type": "integer",
       "x-openxcvr-provenance": {
-        "pdf_page": 46,
+        "pdf_page": 48,
         "quote": "Power Class",
         "section": "SFF-8636 v2.11 § 6.3.2",
         "table": "Table 6-16"
@@ -586,7 +586,7 @@
       "contentEncoding": "base64",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "Reserved",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -596,7 +596,7 @@
       "contentEncoding": "base64",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 48,
+        "pdf_page": 49,
         "quote": "Reserved",
         "section": "SFF-8636 v2.11 § 6.3.4",
         "table": "Table 6-17"
@@ -606,7 +606,7 @@
       "contentEncoding": "base64",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 55,
+        "pdf_page": 56,
         "quote": "Reserved",
         "section": "SFF-8636 v2.11 § 6.3.27",
         "table": "Table 6-24"
@@ -627,7 +627,7 @@
       "contentEncoding": "base64",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 56,
+        "pdf_page": 57,
         "quote": "Reserved",
         "section": "SFF-8636 v2.11 § 6.3.28",
         "table": "Table 6-25"
@@ -637,7 +637,7 @@
       "contentEncoding": "base64",
       "type": "string",
       "x-openxcvr-provenance": {
-        "pdf_page": 49,
+        "pdf_page": 50,
         "quote": "Reserved",
         "section": "SFF-8636 v2.11 § 6.3.7",
         "table": "Table 6-18"
@@ -659,7 +659,7 @@
     "rx_output_amplitude_capable": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 54,
+        "pdf_page": 55,
         "quote": "Rx output amplitude fixed-programmable settings",
         "section": "SFF-8636 v2.11 § 6.3.24",
         "table": "Table 6-22"
@@ -668,7 +668,7 @@
     "rx_output_emphasis_capable": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 54,
+        "pdf_page": 55,
         "quote": "Rx output emphasis fixed-programmable settings",
         "section": "SFF-8636 v2.11 § 6.3.24",
         "table": "Table 6-22"
@@ -677,7 +677,7 @@
     "rx_power_average": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 55,
+        "pdf_page": 56,
         "quote": "Received power measurement type",
         "section": "SFF-8636 v2.11 § 6.3.27",
         "table": "Table 6-24"
@@ -695,7 +695,7 @@
     "temperature_monitoring_implemented": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 55,
+        "pdf_page": 56,
         "quote": "Temperature monitoring implemented",
         "section": "SFF-8636 v2.11 § 6.3.27",
         "table": "Table 6-24"
@@ -704,7 +704,7 @@
     "transmitter_tunable": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 51,
+        "pdf_page": 52,
         "quote": "Transmitter tunable",
         "section": "SFF-8636 v2.11 § 6.3.13",
         "table": "Table 6-19"
@@ -714,7 +714,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Adaptive EQ indicator in Address 193 bit 3'; bits 7-3 reserved in the Rev 1.7 map",
-        "pdf_page": 54,
+        "pdf_page": 55,
         "quote": "Tx input equalizers auto-adaptive capable",
         "section": "SFF-8636 v2.11 § 6.3.24",
         "table": "Table 6-22"
@@ -738,7 +738,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 2.9 publication: 'Changed byte 193 bit 4 from reserved to Tx Input Adaptive Equalizer Freeze Capable'",
-        "pdf_page": 54,
+        "pdf_page": 55,
         "quote": "Tx input adaptive equalizers freeze capable",
         "section": "SFF-8636 v2.11 § 6.3.24",
         "table": "Table 6-22"
@@ -748,7 +748,7 @@
     "tx_fixed_equalizer_capable": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 54,
+        "pdf_page": 55,
         "quote": "Tx input equalizers fixed-programmable settings",
         "section": "SFF-8636 v2.11 § 6.3.24",
         "table": "Table 6-22"
@@ -758,7 +758,7 @@
       "type": "boolean",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Address 220 bit 2 to identify Tx Power diagnostic monitoring supported'",
-        "pdf_page": 55,
+        "pdf_page": 56,
         "quote": "Transmitter power measurement supported",
         "section": "SFF-8636 v2.11 § 6.3.27",
         "table": "Table 6-24"
@@ -824,7 +824,7 @@
     "voltage_monitoring_implemented": {
       "type": "boolean",
       "x-openxcvr-provenance": {
-        "pdf_page": 55,
+        "pdf_page": 56,
         "quote": "Supply voltage monitoring implemented",
         "section": "SFF-8636 v2.11 § 6.3.27",
         "table": "Table 6-24"

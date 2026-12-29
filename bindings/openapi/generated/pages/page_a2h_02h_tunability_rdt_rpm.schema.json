@@ -167,7 +167,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)",
-        "pdf_page": 60,
+        "pdf_page": 59,
         "quote": "Most Recent Rx RPM MSG message value",
         "section": "SFF-8472 v12.5a § 12.3.3",
         "table": "Table 12-7"
@@ -180,7 +180,7 @@
       "type": "integer",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)",
-        "pdf_page": 60,
+        "pdf_page": 59,
         "quote": "Most Recent Rx RPM TOM value",
         "section": "SFF-8472 v12.5a § 12.3.3",
         "table": "Table 12-7"
@@ -304,7 +304,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "SFF-8472 Rev 12.5a change history, Rev 12.5: Sections 12.1-12.3 define the A2h Page 02h feature advertisement, RDT and the new Remote Performance Monitoring memory map (RDT content previously Section 10.6 of Rev 12.4)",
-        "pdf_page": 65,
+        "pdf_page": 64,
         "quote": "RPM TX Security Features",
         "section": "SFF-8472 v12.5a § 12.3.9",
         "table": "Table 12-15"

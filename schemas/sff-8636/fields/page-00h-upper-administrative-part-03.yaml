@@ -25,7 +25,7 @@ fields:
       - { value: 3, name: qdr, description: "QDR InfiniBand" }
       - { value: 4, name: ddr, description: "DDR InfiniBand" }
       - { value: 5, name: sdr, description: "SDR InfiniBand" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.15", pdf_page: 51, table: "Table 6-21", quote: "Extended Module Code Values" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.15", pdf_page: 53, table: "Table 6-21", quote: "Extended Module Code Values" }
 
   - name: vendor_oui
     display_name: VendorOUI
@@ -142,7 +142,7 @@ fields:
     template: capability_flag
     scope: { module: true }
     since: "2.11"
-    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 54, table: "Table 6-22", quote: "LPMode/TxDis input signal is configurable", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising bits at Page 00h, Byte 193, bits 6-5' per SFF-8679" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 55, table: "Table 6-22", quote: "LPMode/TxDis input signal is configurable", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising bits at Page 00h, Byte 193, bits 6-5' per SFF-8679" }
 
   - name: intl_rx_losl_configurable
     display_name: IntLRxLOSLConfigurable
@@ -153,7 +153,7 @@ fields:
     template: capability_flag
     scope: { module: true }
     since: "2.11"
-    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 54, table: "Table 6-22", quote: "IntL/RxLOSL output signal is configurable", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising bits at Page 00h, Byte 193, bits 6-5' per SFF-8679" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 55, table: "Table 6-22", quote: "IntL/RxLOSL output signal is configurable", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising bits at Page 00h, Byte 193, bits 6-5' per SFF-8679" }
 
   - name: tx_equalizer_freeze_capable
     display_name: TxEqualizerFreezeCapable
@@ -164,7 +164,7 @@ fields:
     template: capability_flag
     scope: { module: true }
     since: "2.8"
-    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 54, table: "Table 6-22", quote: "Tx input adaptive equalizers freeze capable", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.9 publication: 'Changed byte 193 bit 4 from reserved to Tx Input Adaptive Equalizer Freeze Capable'" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 55, table: "Table 6-22", quote: "Tx input adaptive equalizers freeze capable", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.9 publication: 'Changed byte 193 bit 4 from reserved to Tx Input Adaptive Equalizer Freeze Capable'" }
 
   - name: tx_adaptive_equalizer_capable
     display_name: TxAdaptiveEqualizerCapable
@@ -175,7 +175,7 @@ fields:
     template: capability_flag
     scope: { module: true }
     since: "2.0"
-    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 54, table: "Table 6-22", quote: "Tx input equalizers auto-adaptive capable", lineage: "SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Adaptive EQ indicator in Address 193 bit 3'; bits 7-3 reserved in the Rev 1.7 map" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 55, table: "Table 6-22", quote: "Tx input equalizers auto-adaptive capable", lineage: "SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Adaptive EQ indicator in Address 193 bit 3'; bits 7-3 reserved in the Rev 1.7 map" }
 
   - name: tx_fixed_equalizer_capable
     display_name: TxFixedEqualizerCapable
@@ -185,7 +185,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 54, table: "Table 6-22", quote: "Tx input equalizers fixed-programmable settings" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 55, table: "Table 6-22", quote: "Tx input equalizers fixed-programmable settings" }
 
   - name: rx_output_emphasis_capable
     display_name: RxOutputEmphasisCapable
@@ -195,7 +195,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 54, table: "Table 6-22", quote: "Rx output emphasis fixed-programmable settings" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 55, table: "Table 6-22", quote: "Rx output emphasis fixed-programmable settings" }
 
   - name: rx_output_amplitude_capable
     display_name: RxOutputAmplitudeCapable
@@ -205,7 +205,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 54, table: "Table 6-22", quote: "Rx output amplitude fixed-programmable settings" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 55, table: "Table 6-22", quote: "Rx output amplitude fixed-programmable settings" }
 
   - name: option_control_or_flag_support
     changed_in:
@@ -237,7 +237,7 @@ fields:
       - { value: 13, name: tx_squelch_oma, description: "Tx squelch OMA/Pave indicator" }
       - { value: 14, name: tx_los_implemented, description: "Tx LOS implemented" }
       - { value: 15, name: pages_20h_21h_implemented, description: "Pages 20h and 21h implemented" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 54, table: "Table 6-22", quote: "Optional features implemented" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.24", pdf_page: 55, table: "Table 6-22", quote: "Optional features implemented" }
 
   - name: vendor_sn
     display_name: VendorSN

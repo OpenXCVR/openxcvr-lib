@@ -56,7 +56,7 @@ fields:
       is_ever_writable: true
       is_dynamic: false
     provenance:
-      section: §8.3.12
+      section: CMIS 4.0 § 8.3.12
       table: Table 8-21
       pdf_page: 97
       quote: 208-209 All reserved

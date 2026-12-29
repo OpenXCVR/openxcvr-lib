@@ -14,7 +14,7 @@ pub struct Sff8636Page21hPam4Monitoring2 {
     ///
     /// Recorded specification quotation: High Alarm Threshold
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.8 · pdf_page: 76 · table: Table 6-47 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.8 · pdf_page: 77 · table: Table 6-47 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub pam4_threshold_high_alarm: [u16; 16],
@@ -22,7 +22,7 @@ pub struct Sff8636Page21hPam4Monitoring2 {
     ///
     /// Recorded specification quotation: Low Alarm Threshold
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.8 · pdf_page: 76 · table: Table 6-47 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.8 · pdf_page: 77 · table: Table 6-47 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub pam4_threshold_low_alarm: [u16; 16],
@@ -30,7 +30,7 @@ pub struct Sff8636Page21hPam4Monitoring2 {
     ///
     /// Recorded specification quotation: High Warning Threshold
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.8 · pdf_page: 76 · table: Table 6-47 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.8 · pdf_page: 77 · table: Table 6-47 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub pam4_threshold_high_warning: [u16; 16],
@@ -38,7 +38,7 @@ pub struct Sff8636Page21hPam4Monitoring2 {
     ///
     /// Recorded specification quotation: Low Warning Threshold
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.8 · pdf_page: 76 · table: Table 6-47 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.7.2.8 · pdf_page: 77 · table: Table 6-47 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10/2.11: 'Added PAM4 monitoring Upper Pages 20h and 21h' (settled design W1)
     ///
     /// Recorded schema bounds: since 2.11.
     pub pam4_threshold_low_warning: [u16; 16],

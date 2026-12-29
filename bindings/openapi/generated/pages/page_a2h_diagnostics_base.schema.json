@@ -33,7 +33,7 @@
       "type": "integer",
       "x-openxcvr-provenance": {
         "lineage": "The module can recalculate CC_DMI after bytes 71–74 change.",
-        "pdf_page": 45,
+        "pdf_page": 42,
         "quote": "CC_DMI",
         "section": "SFF-8472 v12.5a §§ 9.6–9.7",
         "table": "Table 9-11"
@@ -54,7 +54,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-15 (Enhanced Control)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 71-74 'Enhanced Control Registers'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)",
-        "pdf_page": 44,
+        "pdf_page": 45,
         "quote": "Enhanced Control Registers",
         "section": "SFF-8472 v12.5a § 9.6",
         "table": "Table 9-15"
@@ -66,7 +66,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 on Additional Enhanced Features ... Tables 9-12 (Enhanced Control Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 56-57 'Enhanced Controls Advertisements'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)",
-        "pdf_page": 42,
+        "pdf_page": 43,
         "quote": "Enhanced Control Advertisement",
         "section": "SFF-8472 v12.5a § 9.6",
         "table": "Table 9-12"
@@ -78,7 +78,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-13 (Enhanced Flag Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 58-59 'Enhanced Status Advertisements'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)",
-        "pdf_page": 42,
+        "pdf_page": 43,
         "quote": "Enhanced Flags Advertisement",
         "section": "SFF-8472 v12.5a § 9.6",
         "table": "Table 9-13"
@@ -418,7 +418,7 @@
       "type": "string",
       "x-openxcvr-provenance": {
         "lineage": "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-14 (Enhanced Signal Integrity Control Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 60-65 'Enhanced Signal Integrity Controls Advertisement'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)",
-        "pdf_page": 43,
+        "pdf_page": 44,
         "quote": "Enhanced Signal Integrity Control Advertisement",
         "section": "SFF-8472 v12.5a § 9.6",
         "table": "Table 9-14"

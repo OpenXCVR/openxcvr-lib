@@ -218,7 +218,7 @@ fields:
     tags: [CapabilityFlag]
     scope: { module: true }
     flags: { is_required: true, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
-    provenance: { section: "§ 1.7.2.1 ID and Status", table: "Table 18", pdf_page: 49, printed_page: 47, quote: "CLEI present: CLEI code present in upper page 00h" }
+    provenance: { section: "CMIS 3.0 § 1.7.2.1 ID and Status", table: "Table 18", pdf_page: 49, printed_page: 47, quote: "CLEI present: CLEI code present in upper page 00h" }
 
   - name: reserved_management_bits5_4_cmis3
     display_name: ReservedManagementBits5To4Cmis3
@@ -236,7 +236,7 @@ fields:
     tags: [Reserved]
     scope: { module: true }
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
-    provenance: { section: "§ 1.7.2.1 ID and Status", table: "Table 18", pdf_page: 49, printed_page: 47, quote: "2 bits 5-4 Reserved" }
+    provenance: { section: "CMIS 3.0 § 1.7.2.1 ID and Status", table: "Table 18", pdf_page: 49, printed_page: 47, quote: "2 bits 5-4 Reserved" }
 
   - name: reserved_management_bits1_0_cmis3
     display_name: ReservedManagementBits1To0Cmis3
@@ -254,7 +254,7 @@ fields:
     tags: [Reserved]
     scope: { module: true }
     flags: { is_required: false, is_readable: true, is_writable: false, is_ever_writable: false, is_dynamic: false }
-    provenance: { section: "§ 1.7.2.1 ID and Status", table: "Table 18", pdf_page: 49, printed_page: 47, quote: "2 bits 1-0 Reserved" }
+    provenance: { section: "CMIS 3.0 § 1.7.2.1 ID and Status", table: "Table 18", pdf_page: 49, printed_page: 47, quote: "2 bits 1-0 Reserved" }
 
   - name: reserved_management_bit6_cmis4
     display_name: ReservedManagementBit6Cmis4

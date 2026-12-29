@@ -14,7 +14,7 @@ fields:
       - { value: 2, name: intermediate, description: "Intermediate distance" }
       - { value: 3, name: long, description: "Long distance" }
       - { value: 4, name: medium, description: "Medium distance" }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "Fibre Channel link length" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "Fibre Channel link length" }
 
   - name: compliance_fc_longwave_laser
     display_name: ComplianceFibreChannelLongwaveLaser
@@ -24,7 +24,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "Fibre Channel transmitter technology" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "Fibre Channel transmitter technology" }
 
   - name: compliance_fc_electrical_inter_enclosure
     display_name: ComplianceFibreChannelElectricalInterEnclosure
@@ -34,7 +34,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "Fibre Channel transmitter technology" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "Fibre Channel transmitter technology" }
 
   - name: compliance_fc_electrical_intra_enclosure
     display_name: ComplianceFibreChannelElectricalIntraEnclosure
@@ -44,7 +44,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "Fibre Channel transmitter technology" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "Fibre Channel transmitter technology" }
 
   - name: compliance_fc_shortwave_laser_without_ofc
     display_name: ComplianceFibreChannelShortwaveLaserWithoutOfc
@@ -54,7 +54,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "Fibre Channel transmitter technology" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "Fibre Channel transmitter technology" }
 
   - name: compliance_fc_shortwave_laser_with_ofc
     display_name: ComplianceFibreChannelShortwaveLaserWithOfc
@@ -64,7 +64,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 48, table: "Table 6-17", quote: "Fibre Channel transmitter technology" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.4", pdf_page: 49, table: "Table 6-17", quote: "Fibre Channel transmitter technology" }
 
   - name: compliance_fibre_channel_media
     display_name: ComplianceFibreChannelMedia<media>
@@ -141,7 +141,7 @@ fields:
       - { value: 2, name: version_2, description: "Extended rate select Version 2" }
       - { value: 3, name: reserved, description: "Reserved" }
     since: "2.0"
-    provenance: { section: "SFF-8636 v2.11 § 6.3.7", pdf_page: 49, table: "Table 6-18", quote: "Extended Rate Select Compliance", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.0: 'Added Version 2 to address 141' (Version 2 Rate Select)" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.7", pdf_page: 50, table: "Table 6-18", quote: "Extended Rate Select Compliance", lineage: "SFF-8636 Rev 2.12 change history, Rev 2.0: 'Added Version 2 to address 141' (Version 2 Rate Select)" }
 
   - name: length_smf_km
     display_name: LengthSMFKm
@@ -319,7 +319,7 @@ fields:
           - { name: copper_linear_active_equalizers, when: "device_technology == 0xf", unified: copper_linear_active }
     template: operational_parameter
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 51, table: "Table 6-20", quote: "Transmitter technology" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 52, table: "Table 6-20", quote: "Transmitter technology" }
 
   - name: active_wavelength_control
     display_name: ActiveWavelengthControl
@@ -329,7 +329,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 51, table: "Table 6-19", quote: "Active wavelength control" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 52, table: "Table 6-19", quote: "Active wavelength control" }
 
   - name: cooled_transmitter
     display_name: CooledTransmitter
@@ -339,7 +339,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 51, table: "Table 6-19", quote: "Cooled transmitter" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 52, table: "Table 6-19", quote: "Cooled transmitter" }
 
   - name: apd_detector
     display_name: APDDetector
@@ -349,7 +349,7 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 51, table: "Table 6-19", quote: "APD detector" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 52, table: "Table 6-19", quote: "APD detector" }
 
   - name: transmitter_tunable
     display_name: TxTunable
@@ -359,4 +359,4 @@ fields:
     type: bool
     template: capability_flag
     scope: { module: true }
-    provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 51, table: "Table 6-19", quote: "Transmitter tunable" }
+    provenance: { section: "SFF-8636 v2.11 § 6.3.13", pdf_page: 52, table: "Table 6-19", quote: "Transmitter tunable" }

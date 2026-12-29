@@ -284,19 +284,19 @@ pub struct CmisLowerMemory {
     ///
     /// Recorded specification quotation: S16 Aux1 Monitor (see Table 8-49) (Current Value).
     ///
-    /// Schema provenance (as recorded): section: § 8.2.5 · pdf_page: 147 · table: Table 8-49
+    /// Schema provenance (as recorded): section: § 8.2.5 · pdf_page: 147 · table: Table 8-10
     pub aux1_mon_value: i16,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: S16 Aux2 Monitor (see Table 8-49) (Current Value).
     ///
-    /// Schema provenance (as recorded): section: § 8.2.5 · pdf_page: 147 · table: Table 8-49
+    /// Schema provenance (as recorded): section: § 8.2.5 · pdf_page: 147 · table: Table 8-10
     pub aux2_mon_value: i16,
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: S16 Aux3 Monitor (see Table 8-49) (Current Value).
     ///
-    /// Schema provenance (as recorded): section: § 8.2.5 · pdf_page: 147 · table: Table 8-49
+    /// Schema provenance (as recorded): section: § 8.2.5 · pdf_page: 147 · table: Table 8-10
     pub aux3_mon_value: i16,
     /// Description: not recorded.
     ///

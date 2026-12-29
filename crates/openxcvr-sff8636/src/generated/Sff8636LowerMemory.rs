@@ -20,7 +20,7 @@ pub struct Sff8636LowerMemory {
     ///
     /// Recorded specification quotation: Revision Compliance
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.2 · pdf_page: 31 · table: Table 6-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 1.4: 'Added Revision Compliance Byte'
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.2 · pdf_page: 32 · table: Table 6-4 · lineage: SFF-8636 Rev 2.12 change history, Rev 1.4: 'Added Revision Compliance Byte'
     ///
     /// Recorded schema bounds: since 1.4.
     pub revision_compliance: Sff8636RevisionCompliance,
@@ -46,19 +46,19 @@ pub struct Sff8636LowerMemory {
     ///
     /// Recorded specification quotation: Latched Tx LOS indicator
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 32 · table: Table 6-5
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-5
     pub tx_los_flag: [bool; 4],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Latched Rx LOS indicator
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 32 · table: Table 6-5
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-5
     pub rx_los_flag: [bool; 4],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Latched Tx input Adaptive EQ fault
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 32 · table: Table 6-5 · lineage: SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Tx Adaptive EQ Fault flag'; reserved in the Rev 1.7 map
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-5 · lineage: SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Tx Adaptive EQ Fault flag'; reserved in the Rev 1.7 map
     ///
     /// Recorded schema bounds: since 2.0.
     pub tx_adaptive_eq_fault_flag: [bool; 4],
@@ -66,31 +66,31 @@ pub struct Sff8636LowerMemory {
     ///
     /// Recorded specification quotation: Latched Tx transmitter fault
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 32 · table: Table 6-5
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-5
     pub tx_fault_flag: [bool; 4],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Latched Tx CDR loss-of-lock
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 32 · table: Table 6-5
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-5
     pub tx_cdr_lol_flag: [bool; 4],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Latched Rx CDR loss-of-lock
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 32 · table: Table 6-5
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-5
     pub rx_cdr_lol_flag: [bool; 4],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Free Side Monitor Interrupt Flags
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 32 · table: Table 6-6
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-6
     pub temp_mon_alarm_warning_flag: [bool; 4],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: TC Readiness Flag
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 32 · table: Table 6-6 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.9 publication: 'Added byte 6, bit 1 for TEC readiness flag'
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-6 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.9 publication: 'Added byte 6, bit 1 for TEC readiness flag'
     ///
     /// Recorded schema bounds: since 2.8.
     pub tc_readiness_flag: bool,
@@ -98,7 +98,7 @@ pub struct Sff8636LowerMemory {
     ///
     /// Recorded specification quotation: Init Complete Flag
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 32 · table: Table 6-6 · lineage: SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Initialization complete flag to Byte 6 bit 0'
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-6 · lineage: SFF-8636 Rev 2.12 change history, Rev 1.9: 'Added Initialization complete flag to Byte 6 bit 0'
     ///
     /// Recorded schema bounds: since 2.0.
     pub init_complete_flag: bool,
@@ -106,25 +106,25 @@ pub struct Sff8636LowerMemory {
     ///
     /// Recorded specification quotation: Free Side Monitor Interrupt Flags
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 32 · table: Table 6-6
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-6
     pub vcc_mon_alarm_warning_flag: [bool; 4],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Channel Monitor Interrupt Flags
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-7
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 34 · table: Table 6-7
     pub rx_power_alarm_warning_flag: [bool; 16],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Channel Monitor Interrupt Flags
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-7
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 34 · table: Table 6-7
     pub tx_bias_alarm_warning_flag: [bool; 16],
     /// Description: not recorded.
     ///
     /// Recorded specification quotation: Channel Monitor Interrupt Flags
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 33 · table: Table 6-7
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.3 · pdf_page: 34 · table: Table 6-7
     pub tx_power_alarm_warning_flag: [bool; 16],
     /// Description: not recorded.
     ///
@@ -310,7 +310,7 @@ pub struct Sff8636LowerMemory {
     ///
     /// Recorded specification quotation: Maximum power consumption of module
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.9 · pdf_page: 43 · table: Table 6-14 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising Max Power Consumption at byte 107'; byte 107 reserved in the Rev 1.7 map
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.9 · pdf_page: 44 · table: Table 6-14 · lineage: SFF-8636 Rev 2.12 change history, Rev 2.10: 'Advertising Max Power Consumption at byte 107'; byte 107 reserved in the Rev 1.7 map
     ///
     /// Recorded schema bounds: since 2.11.
     pub max_power_consumption: u8,
@@ -320,7 +320,7 @@ pub struct Sff8636LowerMemory {
     ///
     /// Recorded specification quotation: Propagation Delay
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.9 · pdf_page: 43 · table: Table 6-14
+    /// Schema provenance (as recorded): section: SFF-8636 v2.11 § 6.2.9 · pdf_page: 44 · table: Table 6-14
     pub propagation_delay: u16,
     /// Description: not recorded.
     ///
@@ -480,7 +480,7 @@ pub struct Sff8636LowerMemory {
     ///
     /// Recorded specification quotation: Software Application Select per SFF-8079, Rx channels
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.9 § 6.2.6 · pdf_page: 37 · table: Table 6-9 · lineage: SFF-8636 Rev 2.9 Table 5-3/6-9; removed in Rev 2.10 — v2.11 Table 6-10 byte 89-92: 'Prior to Rev 2.10 used for SFF-8079' (tier-2 legacy window, 2.9 PDF)
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.9 § 6.2.6 · pdf_page: 36 · table: Table 6-9 · lineage: SFF-8636 Rev 2.9 Table 5-3/6-9; removed in Rev 2.10 — v2.11 Table 6-10 byte 89-92: 'Prior to Rev 2.10 used for SFF-8079' (tier-2 legacy window, 2.9 PDF)
     ///
     /// Recorded schema bounds: until 2.11.
     pub sff8079_rx_application_select: [u8; 4],
@@ -488,7 +488,7 @@ pub struct Sff8636LowerMemory {
     ///
     /// Recorded specification quotation: Software Application Select per SFF-8079, Tx channels
     ///
-    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.9 § 6.2.6 · pdf_page: 37 · table: Table 6-9 · lineage: SFF-8636 Rev 2.9 Table 5-3/6-9; removed in Rev 2.10 — v2.11 Table 6-10 reserves bytes 94-97 (tier-2 legacy window, 2.9 PDF)
+    /// Schema provenance (as recorded): section: SFF-8636 Rev 2.9 § 6.2.6 · pdf_page: 36 · table: Table 6-9 · lineage: SFF-8636 Rev 2.9 Table 5-3/6-9; removed in Rev 2.10 — v2.11 Table 6-10 reserves bytes 94-97 (tier-2 legacy window, 2.9 PDF)
     ///
     /// Recorded schema bounds: until 2.11.
     pub sff8079_tx_application_select: [u8; 4],

@@ -180,7 +180,7 @@ fields:
     scope: { module: true }
     present_when: "page_a0h_base_memory.externally_calibrated == 0"
     since: "12.4"
-    provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 42, table: "Table 9-12", quote: "Enhanced Control Advertisement", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 on Additional Enhanced Features ... Tables 9-12 (Enhanced Control Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 56-57 'Enhanced Controls Advertisements'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
+    provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 43, table: "Table 9-12", quote: "Enhanced Control Advertisement", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 on Additional Enhanced Features ... Tables 9-12 (Enhanced Control Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 56-57 'Enhanced Controls Advertisements'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
 
   - name: enhanced_flags_advertisement
     changed_in: *sfp_rx_coeff_alias
@@ -192,7 +192,7 @@ fields:
     scope: { module: true }
     present_when: "page_a0h_base_memory.externally_calibrated == 0"
     since: "12.4"
-    provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 42, table: "Table 9-13", quote: "Enhanced Flags Advertisement", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-13 (Enhanced Flag Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 58-59 'Enhanced Status Advertisements'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
+    provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 43, table: "Table 9-13", quote: "Enhanced Flags Advertisement", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-13 (Enhanced Flag Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 58-59 'Enhanced Status Advertisements'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
 
   - name: signal_integrity_control_advertisement
     changed_in: *sfp_rx_coeff_alias
@@ -204,7 +204,7 @@ fields:
     scope: { module: true }
     present_when: "page_a0h_base_memory.externally_calibrated == 0"
     since: "12.4"
-    provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 43, table: "Table 9-14", quote: "Enhanced Signal Integrity Control Advertisement", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-14 (Enhanced Signal Integrity Control Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 60-65 'Enhanced Signal Integrity Controls Advertisement'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
+    provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 44, table: "Table 9-14", quote: "Enhanced Signal Integrity Control Advertisement", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-14 (Enhanced Signal Integrity Control Advertisement)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 60-65 'Enhanced Signal Integrity Controls Advertisement'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
 
   - name: max_power_consumption
     changed_in: *sfp_rx_coeff_alias
@@ -246,7 +246,7 @@ fields:
     present_when: "page_a0h_base_memory.externally_calibrated == 0"
     behavior: { controls: "Tx input EQ adaptation, Rx output EQ/amplitude, RS0/RS1 pin ignore, Rx/Tx squelch" }
     since: "12.4"
-    provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 44, table: "Table 9-15", quote: "Enhanced Control Registers", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-15 (Enhanced Control)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 71-74 'Enhanced Control Registers'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
+    provenance: { section: "SFF-8472 v12.5a § 9.6", pdf_page: 45, table: "Table 9-15", quote: "Enhanced Control Registers", lineage: "Added at Rev 12.4 (SFF-8472 Rev 12.5a change history, Rev 12.4: 'Added Section 9.6 ... Tables 9-15 (Enhanced Control)'). Rev 12.4 § 9.6 Table 9-11 (p. 34) allocates A2h bytes 71-74 'Enhanced Control Registers'; the Rev 12.3 document has no Section 9.6 (its 9.6 is CC_DMI)" }
 
   - name: reserved_calibration_or_enhanced_tail
     # This view overlaps the external constants. Qualify the alias as well:
@@ -279,7 +279,7 @@ fields:
     scope: { module: true }
     # Classify conservatively even without the calibration mode or revision.
     change_source: dynamic
-    provenance: { section: "SFF-8472 v12.5a §§ 9.6–9.7", pdf_page: 45, table: "Table 9-11", quote: "CC_DMI", lineage: "The module can recalculate CC_DMI after bytes 71–74 change." }
+    provenance: { section: "SFF-8472 v12.5a §§ 9.6–9.7", pdf_page: 42, table: "Table 9-11", quote: "CC_DMI", lineage: "The module can recalculate CC_DMI after bytes 71–74 change." }
 
   - name: temperature
     # A2h direct addressing only, with exactly one calibration mode. Rev 11.0
